@@ -1,0 +1,4 @@
+# Preencha as duas linhas abaixo antes de gerar o instalador.
+# Elas aparecem nos Termos de Uso como responsavel e canal de contato.
+NOME=Vinicius Zanca
+EMAIL=viniciusozanca@gmail.com

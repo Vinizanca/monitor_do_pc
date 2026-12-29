@@ -1,0 +1,55 @@
+# Monitor do PC
+
+Monitor de desempenho para Windows 10 e 11 (64 bits): CPU, memória, placa de vídeo, discos, rede, temperaturas,
+FPS, balão sobre o jogo, histórico em ZIP e localização do arquivo de cada programa em execução.
+
+**Situação:** em desenvolvimento. Ainda não há versão assinada. Se o antivírus acusar uma ameaça, não libere o
+arquivo: abra uma *issue* contando o que apareceu.
+
+## Instalação e remoção
+O instalador mostra os Termos de Uso e deixa escolher cada componente. Para temperaturas e FPS é preciso uma conta
+de administrador e internet (o LibreHardwareMonitor 0.9.6 e o PawnIO 2.2.0 são baixados das páginas oficiais e
+conferidos por SHA-256). A instalação pode criar uma tarefa agendada, uma regra de firewall, um driver (PawnIO) e
+incluir sua conta no grupo "Usuários de log de desempenho". Para remover, use "Aplicativos instalados" do Windows.
+
+## Privacidade
+O programa não envia dados a ninguém. Só há conexão com a internet para baixar os componentes escolhidos e,
+quando você clica em "Consultar no VirusTotal", para abrir o site no navegador.
+
+## Gerar o .exe
+O GitHub gera o arquivo sozinho (aba **Actions**, fluxo "Gerar instalador"), a partir do código deste repositório.
+
+## Licença
+MIT (arquivo LICENSE). Componentes de terceiros mantêm as próprias licenças: PresentMon (MIT), Python (PSF),
+LibreHardwareMonitor (MPL 2.0) e PawnIO.
+
+## Código por funcionalidade
+
+| Pasta | Arquivo | O que faz |
+|---|---|---|
+| 1_janela_principal | monitor_gui.pyw | Ponto de partida: abre a janela e coordena tudo |
+| | desenho.py | Desenha cartões, barras, gráficos e listas |
+| | tema.py | Cores e classificação (Tranquilo, Alto, Muito alto) |
+| | configuracao.py | Pastas do programa, histórico e dados |
+| 2_medicoes | medidor.py | CPU, RAM, discos, rede, GPU e processos |
+| | fps.py | FPS, usando o PresentMon |
+| | temperaturas.py | Temperaturas, usando o LibreHardwareMonitor |
+| 3_balao_flutuante | overlay.py | Balão sobre o jogo e tecla de atalho |
+| 4_historico | historico.py | Gravação em CSV e compactação em ZIP |
+| 5_localizar_arquivos | localizar.py | Caminho, assinatura digital e SHA-256 |
+| | janela_localizar.py | Janela "Onde está" |
+| 6_instalador | instalador.pyw | Telas do instalador e do desinstalador |
+| | motor.py | O que é instalado e removido no Windows |
+| | termos.py | Termos de uso e privacidade |
+| | dados_do_responsavel.txt | Seu nome e e-mail para os termos |
+| 7_gerar_exe | montar.py | Junta as pastas e gera o .exe |
+| | main.go, erro_*.go | O .exe: extrai os arquivos e abre o instalador |
+| | rsrc.py | Ícone e informações do .exe |
+| recursos | icone.ico | Ícone |
+
+## Como as partes se ligam
+`Monitor Installer.exe` (7) abre o instalador (6), que copia o programa para o PC. O monitor (1) recebe leituras
+das medições (2), mostra no balão (3), grava no histórico (4) e localiza arquivos (5).
+
+As pastas servem para organizar o código. Para rodar, `montar.py` coloca todos os scripts juntos, por isso
+os `import` não levam o nome da pasta.
