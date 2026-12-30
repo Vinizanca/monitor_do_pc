@@ -43,6 +43,7 @@ class LeitorFPS:
         self.quadros = collections.deque()  # (instante, programa, janela, ms, pid)
         self.sessao = {}                    # programa -> [quadros, soma_ms]
         self.tempos = {}                    # programa -> {tempo de quadro: quantos} desde que abriu
+        self.pids = {}                      # programa -> numero do processo
         self.recentes = collections.deque()  # (segundo, {programa: {tempo: quantos}}) do ultimo minuto
         self.minimo_guardado = (0, None, None)  # (segundo, programa, valor): calcula uma vez por segundo
         exes = sorted(glob.glob(os.path.join(pasta, "PresentMon*.exe")))
@@ -99,6 +100,7 @@ class LeitorFPS:
                 # contagem por duracao: ocupa pouco mesmo com horas de jogo
                 chave, decimos, segundo = (app, janela), round(ms * 10), int(agora)
                 self.tempos.setdefault(chave, collections.Counter())[decimos] += 1
+                self.pids[app] = pid
                 if not self.recentes or self.recentes[-1][0] != segundo:
                     self.recentes.append((segundo, {}))
                     while segundo - self.recentes[0][0] >= JANELA_MINIMO:
@@ -143,6 +145,15 @@ class LeitorFPS:
                         soma.update(grupos.get(chave, {}))
             self.minimo_guardado = (agora, chave, fps_minimo(soma))
         return self.minimo_guardado[2]
+
+    # Contagem de quadros por duracao de um programa, desde que o monitor abriu.
+    def tempos_de(self, app):
+        soma = collections.Counter()
+        with self.trava:
+            for (nome, _), tempos in self.tempos.items():
+                if nome == app:
+                    soma.update(tempos)
+        return soma
 
     # Encerra o PresentMon.
     def fechar(self):

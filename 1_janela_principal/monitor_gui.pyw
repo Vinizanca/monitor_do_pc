@@ -18,6 +18,7 @@ from desenho import Desenho
 from historico import GravacaoHistorico, compactar_historico, juntar_historicos
 from janela_localizar import JanelaLocalizar
 from lista_processos import ListaProcessos
+from relatorio import RelatorioPartida
 
 try:  # nitidez em telas com escala acima de 100%
     ctypes.windll.shcore.SetProcessDpiAwareness(1)
@@ -26,7 +27,7 @@ except (AttributeError, OSError):
 
 
 # A janela principal. Herda o desenho, a janela "Onde esta" e a gravacao do historico.
-class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaTemperatura, Atualizacao, GravacaoHistorico):
+class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaTemperatura, RelatorioPartida, Atualizacao, GravacaoHistorico):
     # Prepara historico, leitores de FPS/temperatura, janela, coletor e balao.
     def __init__(self, raiz):
         self.raiz = raiz
@@ -43,6 +44,7 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
         self.vivos = {}  # partes da tela que a animacao atualiza sem redesenhar tudo
         self.erro = ""
         self.alertas_ativos = set()
+        self.iniciar_partidas()
         self.cortes = {}  # textos ja encurtados
         self.ultima = time.time()
         # a sessao atual fica em CSV; ao fechar, ela entra no historico.zip
@@ -131,6 +133,7 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
                 self.dados, self.erro, self.ultima = d, "", time.time()
                 self.windows = {k: d.get(k) for k in ("cpu", "gpu", "vram")}  # reserva sem o Libre
                 d.update(self.medidas())
+                self.acompanhar_partida(d)
                 for k, h in self.hist.items():
                     v = d.get(k)
                     h.append(v)
@@ -209,6 +212,7 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
 
     # Encerra coletor, PresentMon e Libre, compacta o historico e fecha a janela.
     def fechar(self):
+        self.partidas.encerrar()  # guarda a partida em andamento
         self.balao.fechar()
         auxiliares = [self.fps.proc if self.fps else None]
         if self.coletor:

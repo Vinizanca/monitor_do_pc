@@ -34,12 +34,14 @@ LibreHardwareMonitor (MPL 2.0) e PawnIO.
 | | configuracao.py | Pastas do programa, histórico e dados |
 | | lista_processos.py | Listas com todos os programas, rolagem e setas |
 | | atualizar.py | Botão "Atualizar": baixa a versão nova do GitHub quando você pede |
+| | relatorio.py | Janela do resumo da partida |
 | | alertas.py | Alerta de temperatura |
 | | aparencia.py | Janela "Configurações", com as áreas do menu lateral |
 | 2_medicoes | medidor.py | CPU, RAM, discos, rede, GPU e processos |
 | | fps.py | FPS, usando o PresentMon |
 | | temperaturas.py | Temperaturas, usando o LibreHardwareMonitor |
 | | pecas.py | Modelo do processador, memória, placa de vídeo e placa-mãe |
+| | partida.py | Detecta o jogo e calcula o relatório |
 | | instalados.py | Programas instalados e componentes do monitor |
 | 3_balao_flutuante | overlay.py | Balão sobre o jogo e tecla de atalho |
 | 4_historico | historico.py | Gravação em CSV e compactação em ZIP |
