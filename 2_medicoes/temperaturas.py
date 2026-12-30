@@ -10,7 +10,7 @@ def extrair_sensores(arvore):
 
     def andar(no):
         ident = str(no.get("SensorId", "")).lower()
-        partes = re.match(r"/(amdcpu|intelcpu|gpu-[a-z]+)/.*?(temperature|load|smalldata)/", ident)
+        partes = re.match(r"/(amdcpu|intelcpu|gpu-[a-z]+)/.*?(temperature|load|smalldata|clock|fan|power)/", ident)
         if partes:
             texto = str(no.get("Value", ""))
             m = re.match(r"\s*(-?\d+(?:[.,]\d+)?)", texto)
@@ -39,8 +39,24 @@ def extrair_sensores(arvore):
                         return valor
         return None
 
+    # frequencia do processador: o nucleo mais rapido no momento
+    clocks = [v for _, g, nome, _, v in cpus if g == "clock" and "core" in nome and 0 < v < 10000]
+
+    # ventoinhas e watts podem ser zero (placa parada), entao so valores negativos ou absurdos sao ignorados
+    def extra(lista, grupo, nomes, limite):
+        for n in nomes:
+            for _, g, nome, _, valor in lista:
+                if g == grupo and n in nome and 0 <= valor < limite:
+                    return valor
+        return None
+
     vram = escolher(gpus, "smalldata", ["gpu memory used", "d3d dedicated memory used"])
-    return {"temp_cpu": escolher(cpus, "temperature", ["tctl", "package", "core average"], False),
+    return {"clock_cpu": max(clocks) if clocks else None,
+            "watts_cpu": extra(cpus, "power", ["package"], 2000),
+            "clock_gpu": extra(gpus, "clock", ["gpu core"], 10000),
+            "watts_gpu": extra(gpus, "power", ["gpu package", "gpu power", "gpu ppt", "package"], 2000),
+            "vent_gpu": extra(gpus, "fan", ["gpu fan", "fan"], 20000),
+            "temp_cpu": escolher(cpus, "temperature", ["tctl", "package", "core average"], False),
             "temp_gpu": escolher(gpus, "temperature", ["gpu core"]),
             "temp_hotspot": escolher(gpus, "temperature", ["gpu hot spot"]),
             "cpu": escolher(cpus, "load", ["cpu total"]),

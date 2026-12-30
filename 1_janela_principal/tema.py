@@ -39,7 +39,9 @@ ITENS = {
     "cpu": ("Uso do processador", True, True), "ram": ("Uso da memória", True, True),
     "gpu": ("Uso da placa de vídeo", True, True), "fps": ("FPS", True, True),
     "fps1": ("FPS mínimo (1% low)", True, True), "temp_cpu": ("Temperatura do processador", True, True),
-    "temp_gpu": ("Temperatura da placa de vídeo", True, True), "discos": ("Atividade dos discos", True, False),
+    "temp_gpu": ("Temperatura da placa de vídeo", True, True),
+    "extra_cpu": ("Frequência e watts do processador", True, True),
+    "extra_gpu": ("Frequência, watts e ventoinha da placa", True, True), "discos": ("Atividade dos discos", True, False),
     "rede": ("Memória de vídeo e rede", True, True), "processos": ("Programas que mais consomem", True, False),
 }
 # guarda o que esta ESCONDIDO: assim um medidor novo ja aparece para quem atualizar
@@ -133,6 +135,13 @@ def visivel(onde, item):
 def mostrar_item(onde, item, mostrar):
     outros = [i for i in opcoes["ocultos_" + onde] if i != item]
     opcoes["ocultos_" + onde] = outros if mostrar else outros + [item]
+
+
+# "4200 MHz  65 W  1500 RPM" da peca pedida; "" se nao houver sensor
+def texto_extra(d, peca):
+    partes = [f"{d[k]:.0f} {unidade}" for k, unidade in
+              ((f"clock_{peca}", "MHz"), (f"watts_{peca}", "W"), (f"vent_{peca}", "RPM")) if d.get(k) is not None]
+    return "  ".join(partes)
 
 
 # cor atual de um item

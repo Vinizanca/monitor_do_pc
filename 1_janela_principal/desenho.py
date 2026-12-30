@@ -149,7 +149,8 @@ class Desenho:
         proximo = 350 if cartoes else 116  # o que for escondido nao ocupa espaco
         # FPS e temperaturas
         sensores = [c_ for c_ in (("fps", "FPS médio e mínimo"), ("temp_cpu", "Temperatura do processador"),
-                                  ("temp_gpu", "Temperatura da placa de vídeo")) if tema.visivel("monitor", c_[0])]
+                                  ("temp_gpu", "Temperatura da placa de vídeo"))
+                    if tema.visivel("monitor", c_[0]) or tema.visivel("monitor", c_[0].replace("temp_", "extra_"))]
         if sensores:
             lw = (W - (len(sensores)+1)*m) / len(sensores)
             for i, (chave, titulo) in enumerate(sensores):
@@ -157,12 +158,17 @@ class Desenho:
                 self.caixa(x, y, lw, 90)
                 self.txt(x+16, y+20, titulo, 11, tema.TITULO, True)
                 v = self.mostrado.get(chave, d.get(chave))
+                peca = chave[5:] if chave.startswith("temp_") else ""
+                extra = tema.texto_extra(d, peca) if peca and tema.visivel("monitor", "extra_" + peca) else ""
+                if extra:
+                    self.txt(x+16, y+73, self.caber(extra, lw-32, 9), 9, tema.TEXTO)
                 if v is None or d.get(chave) is None:
                     motivo = ""
                     if not DEMO:
                         motivo = self.fps.status if chave == "fps" else self.temp.status
                     self.txt(x+16, y+48, "--", 20, tema.SUAVE, True)
-                    self.txt(x+16, y+73, motivo, 8, tema.SUAVE)
+                    if not extra:
+                        self.txt(x+16, y+73, motivo, 8, tema.SUAVE)
                 elif chave == "fps":
                     numero = self.txt(x+16, y+48, f"{v:.0f} FPS", 20, tema.AZUL, True)
                     self.vivos[chave] = self.atualizador(numero, "{:.0f} FPS")
@@ -175,7 +181,8 @@ class Desenho:
                     numero = self.txt(x+16, y+48, f"{v:.0f} °C", 20, quente(v), True)
                     self.vivos[chave] = self.atualizador(numero, "{:.0f} °C", cor_de=quente)
                     if chave == "temp_gpu" and d.get("temp_hotspot") is not None:
-                        self.txt(x+16, y+73, f"Ponto mais quente (hot spot): {d['temp_hotspot']:.0f} °C", 8, tema.SUAVE)
+                        # ao lado do numero, deixando a linha de baixo para frequencia e watts
+                        self.txt(x+lw-16, y+48, f"hot spot {d['temp_hotspot']:.0f} °C", 9, tema.SUAVE, ancora="e")
             proximo += 104
 
         # discos, VRAM e rede

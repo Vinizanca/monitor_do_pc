@@ -47,6 +47,10 @@ def linhas(d):
         partes = ([f"{n(uso, '%'):>4}"] if ver(uso) else []) + ([f"{n(temp, ' °C'):>6}"] if ver(temp) else [])
         if partes:
             saida.append((nome, "  ".join(partes)))
+        peca = uso
+        extra = tema.texto_extra(d, peca) if ver("extra_" + peca) else ""
+        if extra:
+            saida.append(("   " if partes else nome, extra))
     if ver("ram"):
         saida.append(("RAM", f"{n('ram', '%'):>4}"))
     if ver("rede"):
