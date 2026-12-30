@@ -7,12 +7,15 @@ import tkinter as tk
 import fps
 import medidor
 import overlay
+import pecas
+import tema
+from aparencia import JanelaAparencia
 import temperaturas
 from configuracao import DADOS, DEMO, PASTA, PORTATIL, RECURSOS
 from desenho import Desenho
 from historico import GravacaoHistorico, compactar_historico, juntar_historicos
 from janela_localizar import JanelaLocalizar
-from tema import FUNDO
+from lista_processos import ListaProcessos
 
 try:  # nitidez em telas com escala acima de 100%
     ctypes.windll.shcore.SetProcessDpiAwareness(1)
@@ -21,7 +24,7 @@ except (AttributeError, OSError):
 
 
 # A janela principal. Herda o desenho, a janela "Onde esta" e a gravacao do historico.
-class Monitor(Desenho, JanelaLocalizar, GravacaoHistorico):
+class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, GravacaoHistorico):
     # Prepara historico, leitores de FPS/temperatura, janela, coletor e balao.
     def __init__(self, raiz):
         self.raiz = raiz
@@ -37,6 +40,7 @@ class Monitor(Desenho, JanelaLocalizar, GravacaoHistorico):
         self.estava_minimizado = False
         self.vivos = {}  # partes da tela que a animacao atualiza sem redesenhar tudo
         self.erro = ""
+        self.cortes = {}  # textos ja encurtados
         self.ultima = time.time()
         # a sessao atual fica em CSV; ao fechar, ela entra no historico.zip
         self.log = None if DEMO else os.path.join(DADOS, "historico_sessao.csv")
@@ -63,14 +67,17 @@ class Monitor(Desenho, JanelaLocalizar, GravacaoHistorico):
             pass  # sem o arquivo de icone, usa o padrao
         raiz.geometry("1040x830")
         raiz.minsize(860, 780)
-        raiz.configure(bg=FUNDO)
-        self.tela = tk.Canvas(raiz, bg=FUNDO, highlightthickness=0)
+        self.arquivo_aparencia = os.path.join(DADOS, "aparencia.json")
+        tema.carregar(self.arquivo_aparencia)
+        self.pecas = pecas.Pecas()
+        self.tela = tk.Canvas(raiz, highlightthickness=0)
         self.tela.pack(fill="both", expand=True)
         self.tela.bind("<Configure>", lambda e: self.desenhar())
         self.areas = []  # linhas clicaveis das listas: (x1, y1, x2, y2, programa)
         self.tela.bind("<Button-1>", self.clicar)
         self.tela.bind("<Motion>", lambda e: self.tela.configure(
-            cursor="hand2" if self.programa_em(e.x, e.y) else ""))
+            cursor="hand2" if self.acao_em(e.x, e.y) or self.programa_em(e.x, e.y) else ""))
+        self.iniciar_listas()
         raiz.protocol("WM_DELETE_WINDOW", self.fechar)
 
         if DEMO:
@@ -79,6 +86,7 @@ class Monitor(Desenho, JanelaLocalizar, GravacaoHistorico):
             self.coletor = medidor.Coletor(self.fila.put, self.precisa_gpu)
             self.coletor.start()
         self.balao = overlay.Balao(raiz, DADOS, lambda: self.dados)
+        self.criar_botoes_topo()
         self.verificar()
         self.animar()
 
@@ -101,10 +109,12 @@ class Monitor(Desenho, JanelaLocalizar, GravacaoHistorico):
             "gpu": onda(82, 12, .25), "vram": 4.2, "down": .06, "up": .01,
             "discos": [{"nome": "C:", "ativo": 4, "leitura": .8, "escrita": .3},
                        {"nome": "D:", "ativo": 12, "leitura": 6.1, "escrita": .1}],
-            "top_cpu": [{"nome": n, "valor": v} for n, v in
-                        [("cs2", 24.1), ("dwm", 2.2), ("Discord", 1.4), ("System", .9), ("brave", .6)]],
-            "top_ram": [{"nome": n, "valor": v} for n, v in
-                        [("cs2", 3900), ("brave", 556), ("Malwarebytes", 427), ("explorer", 281), ("Discord", 260)]]})
+            "top_cpu": [{"nome": n, "valor": v, "itens": [(1000 + k, v / q) for k in range(q)]} for n, v, q in
+                        [("cs2", 24.1, 1), ("brave", 6.2, 13), ("dwm", 2.2, 1), ("Discord", 1.4, 6),
+                         ("System", .9, 1)] + [(f"servico{i}", .1, 1) for i in range(1, 31)]],
+            "top_ram": [{"nome": n, "valor": v, "itens": [(1000 + k, v / q) for k in range(q)]} for n, v, q in
+                        [("cs2", 3900, 1), ("brave", 1377, 13), ("Malwarebytes", 427, 2), ("explorer", 281, 1),
+                         ("Discord", 260, 6)] + [(f"servico{i}", 12, 1) for i in range(1, 31)]]})
         self.raiz.after(1000, self.simular)
 
     # Quatro vezes por segundo: recebe as leituras novas, atualiza estatisticas e grava o historico.
@@ -162,7 +172,7 @@ class Monitor(Desenho, JanelaLocalizar, GravacaoHistorico):
     def animar(self):
         """Leva os numeros e as barras aos poucos ate a leitura mais recente."""
         agora = time.monotonic()
-        passo = 1 - math.exp(-(agora - self.quadro_anterior) / 0.25)
+        passo = 1 - math.exp(-min(agora - self.quadro_anterior, 0.1) / 0.25)
         self.quadro_anterior = agora
         mudaram, redesenhar = [], False
         if self.dados:
@@ -186,7 +196,8 @@ class Monitor(Desenho, JanelaLocalizar, GravacaoHistorico):
                 for k in mudaram:
                     if k in self.vivos and self.mostrado[k] is not None:
                         self.vivos[k](self.mostrado[k])
-        self.raiz.after(100, self.animar)
+        # rapido so enquanto algum numero se move; parado ou minimizado, acorda bem menos
+        self.raiz.after(100 if mudaram and not self.minimizado() else 500, self.animar)
 
     # Encerra coletor, PresentMon e Libre, compacta o historico e fecha a janela.
     def fechar(self):

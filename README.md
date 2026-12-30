@@ -31,9 +31,12 @@ LibreHardwareMonitor (MPL 2.0) e PawnIO.
 | | desenho.py | Desenha cartões, barras, gráficos e listas |
 | | tema.py | Cores e classificação (Tranquilo, Alto, Muito alto) |
 | | configuracao.py | Pastas do programa, histórico e dados |
+| | lista_processos.py | Listas com todos os programas, rolagem e setas |
+| | aparencia.py | Janelas "Configurações" e "Peças do computador" |
 | 2_medicoes | medidor.py | CPU, RAM, discos, rede, GPU e processos |
 | | fps.py | FPS, usando o PresentMon |
 | | temperaturas.py | Temperaturas, usando o LibreHardwareMonitor |
+| | pecas.py | Modelo do processador, memória, placa de vídeo e placa-mãe |
 | 3_balao_flutuante | overlay.py | Balão sobre o jogo e tecla de atalho |
 | 4_historico | historico.py | Gravação em CSV e compactação em ZIP |
 | 5_localizar_arquivos | localizar.py | Caminho, assinatura digital e SHA-256 |

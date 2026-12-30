@@ -65,6 +65,7 @@ def resumir_processos(itens, anteriores, segundos, nucleos, meu_pid):
     """Soma os processos por programa e calcula o consumo do proprio medidor."""
     cpu, ram, atuais = collections.Counter(), collections.Counter(), {}
     uso = {}
+    partes_cpu, partes_ram = collections.defaultdict(list), collections.defaultdict(list)
     for pid, criado, pai, nome, tempo, memoria in itens:
         chave = (pid, criado)
         atuais[chave] = tempo
@@ -73,6 +74,8 @@ def resumir_processos(itens, anteriores, segundos, nucleos, meu_pid):
         uso[pid] = (pai, nome, pct, memoria)
         cpu[nome] += pct
         ram[nome] += memoria / MB
+        partes_cpu[nome].append((pid, pct))
+        partes_ram[nome].append((pid, memoria / MB))
     # medidor = este processo, o iniciador do .exe (mesmo nome), os filhos e o Libre
     meus = {meu_pid}
     if meu_pid in uso:
@@ -83,8 +86,12 @@ def resumir_processos(itens, anteriores, segundos, nucleos, meu_pid):
     meus |= {pid for pid, v in uso.items() if v[1].lower() == "librehardwaremonitor"}
     proprio = {"cpu": sum(uso[p][2] for p in meus if p in uso),
                "ram": sum(uso[p][3] for p in meus if p in uso) / MB}
-    topo = lambda c: [{"nome": n, "valor": v} for n, v in c.most_common(5)]
-    return topo(cpu), topo(ram), proprio, atuais
+    # todos os programas, do maior para o menor; empates em ordem de nome, para a lista nao ficar pulando
+    def todos(soma, partes):
+        ordem = sorted(soma.items(), key=lambda x: (-round(x[1], 1), x[0].lower()))
+        return [{"nome": n, "valor": v, "itens": sorted(partes[n], key=lambda x: -x[1])} for n, v in ordem]
+
+    return todos(cpu, partes_cpu), todos(ram, partes_ram), proprio, atuais
 
 
 # Calcula o uso total do processador.

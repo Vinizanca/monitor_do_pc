@@ -5,7 +5,7 @@ import os, queue, subprocess, threading, webbrowser
 import tkinter as tk
 
 import localizar
-from tema import AMARELO, CARTAO, FONTE, FUNDO, SUAVE, TEXTO, TRILHO
+import tema
 
 
 # Abre o Explorador com o arquivo selecionado, sem executa-lo.
@@ -28,6 +28,9 @@ class JanelaLocalizar:
 
     # Trata o clique na tela.
     def clicar(self, evento):
+        seta = self.acao_em(evento.x, evento.y)
+        if seta:
+            return seta()
         nome = self.programa_em(evento.x, evento.y)
         if nome:
             self.mostrar_local(nome)
@@ -36,12 +39,12 @@ class JanelaLocalizar:
     def mostrar_local(self, nome):
         j = tk.Toplevel(self.raiz)
         j.title(f"Onde está: {nome}")
-        j.configure(bg=FUNDO, padx=16, pady=14)
+        j.configure(bg=tema.FUNDO, padx=16, pady=14)
         j.minsize(620, 150)
-        rotulo = lambda t, cor=TEXTO, tam=10: tk.Label(j, text=t, bg=FUNDO, fg=cor, font=(FONTE, tam),
+        rotulo = lambda t, cor=None, tam=10: tk.Label(j, text=t, bg=tema.FUNDO, fg=cor or tema.TEXTO, font=(tema.FONTE, tam),
                                                        justify="left", anchor="w", wraplength=580)
         rotulo(nome, tam=14).pack(fill="x")
-        espera = rotulo("Procurando o arquivo...", SUAVE)
+        espera = rotulo("Procurando o arquivo...", tema.SUAVE)
         espera.pack(fill="x", pady=8)
         resposta = queue.Queue()
 
@@ -52,8 +55,8 @@ class JanelaLocalizar:
                 resposta.put(None)
 
         def botao(pai, texto, acao):
-            tk.Button(pai, text=texto, command=acao, bg=TRILHO, fg=TEXTO, relief="flat",
-                      activebackground="#475569", activeforeground=TEXTO, padx=10).pack(side="left", padx=(0, 8))
+            tk.Button(pai, text=texto, command=acao, bg=tema.TRILHO, fg=tema.TEXTO, relief="flat",
+                      activebackground=tema.TRILHO, activeforeground=tema.TEXTO, padx=10).pack(side="left", padx=(0, 8))
 
         def copiar(caminho):
             self.raiz.clipboard_clear()
@@ -102,24 +105,24 @@ class JanelaLocalizar:
                 return
             espera.destroy()
             if sem_caminho:
-                rotulo(f"{sem_caminho} processo(s) com este nome ficaram sem caminho.", AMARELO, 9).pack(fill="x")
+                rotulo(f"{sem_caminho} processo(s) com este nome ficaram sem caminho.", tema.AMARELO, 9).pack(fill="x")
             for caminho, quantidade in achados[:6]:
                 plural = "processo" if quantidade == 1 else "processos"
-                rotulo(f"{quantidade} {plural} abertos deste arquivo:", SUAVE, 9).pack(fill="x", pady=(10, 2))
-                campo = tk.Entry(j, bg=CARTAO, fg=TEXTO, readonlybackground=CARTAO, relief="flat",
+                rotulo(f"{quantidade} {plural} abertos deste arquivo:", tema.SUAVE, 9).pack(fill="x", pady=(10, 2))
+                campo = tk.Entry(j, bg=tema.CARTAO, fg=tema.TEXTO, readonlybackground=tema.CARTAO, relief="flat",
                                  font=("Consolas", 10))
                 campo.insert(0, caminho)
                 campo.configure(state="readonly")
                 campo.pack(fill="x", ipady=5)
-                linha = tk.Frame(j, bg=FUNDO)
+                linha = tk.Frame(j, bg=tema.FUNDO)
                 linha.pack(fill="x", pady=(5, 0))
                 botao(linha, "Abrir pasta", lambda c=caminho: abrir_pasta(c))
                 botao(linha, "Copiar caminho", lambda c=caminho: copiar(c))
-                info = rotulo("", SUAVE, 9)
+                info = rotulo("", tema.SUAVE, 9)
                 botao(linha, "Verificar arquivo", lambda c=caminho, i=info, p=linha: verificar_arquivo(c, i, p))
                 info.pack(fill="x", pady=(4, 0))
             if len(achados) > 6:
-                rotulo(f"Há mais {len(achados) - 6} caminhos não exibidos.", SUAVE, 9).pack(fill="x", pady=6)
+                rotulo(f"Há mais {len(achados) - 6} caminhos não exibidos.", tema.SUAVE, 9).pack(fill="x", pady=6)
 
         threading.Thread(target=procurar, daemon=True).start()
         conferir()

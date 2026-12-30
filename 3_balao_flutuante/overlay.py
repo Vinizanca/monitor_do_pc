@@ -6,6 +6,8 @@ Usa apenas uma janela comum do Windows: nada e injetado no jogo."""
 import ctypes, json, os, queue, threading
 import tkinter as tk
 
+import tema
+
 CANTOS = ["superior esquerdo", "superior direito", "inferior direito", "inferior esquerdo"]
 PADRAO = {"vk": 0x77, "mods": 2, "tecla": "Ctrl+F8", "canto": 0}  # mods: Alt=1 Ctrl=2 Shift=4
 WINDOWS = os.name == "nt"
@@ -34,10 +36,11 @@ def nome_tecla(mods, keysym):
 def linhas(d):
     """Texto do balao, sempre com a leitura mais recente (sem a animacao da janela)."""
     n = lambda k, s: "--" if d.get(k) is None else f"{d[k]:.0f}{s}"
-    return [("FPS", n("fps", "")),
-            ("CPU", f"{n('cpu', '%'):>4}  {n('temp_cpu', ' °C'):>6}"),
-            ("GPU", f"{n('gpu', '%'):>4}  {n('temp_gpu', ' °C'):>6}"),
-            ("RAM", f"{n('ram', '%'):>4}")]
+    todas = {"fps": ("FPS", n("fps", "")),
+             "cpu": ("CPU", f"{n('cpu', '%'):>4}  {n('temp_cpu', ' °C'):>6}"),
+             "gpu": ("GPU", f"{n('gpu', '%'):>4}  {n('temp_gpu', ' °C'):>6}"),
+             "ram": ("RAM", f"{n('ram', '%'):>4}")}
+    return [todas[i] for i in tema.opcoes["itens"]]
 
 
 # Tecla global registrada no Windows.
@@ -91,9 +94,7 @@ class Balao:
         j.overrideredirect(True)
         j.attributes("-topmost", True)
         j.attributes("-alpha", 0.0)
-        j.configure(bg="#0b1220")
-        self.texto = tk.Label(j, bg="#0b1220", fg="#f1f5f9", font=("Consolas", 12, "bold"),
-                              justify="left", padx=12, pady=8)
+        self.texto = tk.Label(j, justify="left", padx=12, pady=8)
         self.texto.pack()
         self.hwnd = None
         if WINDOWS:
@@ -104,9 +105,8 @@ class Balao:
             estilo = u.GetWindowLongW(self.hwnd, -20)
             u.SetWindowLongW(self.hwnd, -20, estilo | 0x80000 | 0x20 | 0x08000000 | 0x80)
 
-        self.painel = tk.Frame(raiz, bg="#0f172a")
-        estilo_botao = dict(bg="#334155", fg="#f1f5f9", activebackground="#475569",
-                            activeforeground="#ffffff", relief="flat", font=("Segoe UI", 9), padx=8)
+        self.painel = tk.Frame(raiz)
+        estilo_botao = dict(relief="flat", padx=8)
         self.botao_tecla = tk.Button(self.painel, command=self.configurar_tecla, **estilo_botao)
         self.botao_canto = tk.Button(self.painel, command=self.mudar_canto, **estilo_botao)
         self.botao_ver = tk.Button(self.painel, text="Mostrar/ocultar", command=self.alternar, **estilo_botao)
@@ -114,8 +114,23 @@ class Balao:
             b.pack(side="left", padx=3)
         self.painel.place(relx=1.0, rely=1.0, x=-14, y=-8, anchor="se")
 
+        self.aplicar_tema()
         self.registrar()
         self.atualizar()
+
+    # Aplica cores, tamanho e opacidade escolhidos.
+    def aplicar_tema(self):
+        self.janela.configure(bg=tema.BALAO_FUNDO)
+        self.texto.configure(bg=tema.BALAO_FUNDO, fg=tema.BALAO_TEXTO,
+                             font=("Consolas", tema.opcoes["tamanho"], "bold"))
+        self.painel.configure(bg=tema.FUNDO)
+        for b in (self.botao_ver, self.botao_tecla, self.botao_canto):
+            b.configure(bg=tema.TRILHO, fg=tema.TEXTO, activebackground=tema.TRILHO,
+                        activeforeground=tema.TEXTO, font=(tema.FONTE, 9))
+        if self.visivel:
+            self.desenhar()
+            self.posicionar()
+            self.janela.attributes("-alpha", tema.opcoes["opacidade"] / 100)
 
     # Grava a tecla e o canto escolhidos.
     def salvar(self):
@@ -151,10 +166,10 @@ class Balao:
             self.atalho = None
         d = tk.Toplevel(self.raiz)
         d.title("Escolher tecla")
-        d.configure(bg="#0f172a")
+        d.configure(bg=tema.FUNDO)
         d.resizable(False, False)
-        tk.Label(d, text="Aperte a tecla ou combinação desejada.\nEsc cancela.", bg="#0f172a",
-                 fg="#f1f5f9", font=("Segoe UI", 11), padx=28, pady=24).pack()
+        tk.Label(d, text="Aperte a tecla ou combinação desejada.\nEsc cancela.", bg=tema.FUNDO,
+                 fg=tema.TEXTO, font=(tema.FONTE, 11), padx=28, pady=24).pack()
 
         def fechar(_=None):
             d.destroy()
@@ -192,7 +207,7 @@ class Balao:
         self.visivel = not self.visivel
         self.desenhar()
         self.posicionar()
-        self.janela.attributes("-alpha", 0.85 if self.visivel else 0.0)
+        self.janela.attributes("-alpha", tema.opcoes["opacidade"] / 100 if self.visivel else 0.0)
 
     # Coloca o balao no canto escolhido.
     def posicionar(self):

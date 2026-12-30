@@ -8,9 +8,25 @@ import glob, os, shutil, subprocess, sys, zipfile
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
 SAIDA = os.path.join(RAIZ, "saida")
-# partes do Python que o programa nao usa
-DISPENSAVEIS = ("include", "libs", "Scripts", "Lib/test", "Lib/idlelib", "Lib/ensurepip", "Lib/turtledemo",
-                "Lib/site-packages", "tcl/tk8.6/demos", "tcl/nmake")
+# partes do Python que o programa nao usa (aceita curingas)
+DISPENSAVEIS = (
+    "include", "libs", "Scripts", "python.exe",
+    # modulos da biblioteca padrao sem uso
+    *("Lib/" + n for n in ("test", "idlelib", "ensurepip", "turtledemo", "site-packages", "asyncio", "pydoc_data",
+                           "venv", "multiprocessing", "unittest", "_pyrepl", "turtle.py", "sqlite3", "xml", "xmlrpc",
+                           "wsgiref", "_pydecimal.py", "pydoc.py", "doctest.py", "pdb.py", "mailbox.py", "imaplib.py",
+                           "smtplib.py", "poplib.py", "ftplib.py", "dbm", "curses", "zoneinfo", "tomllib")),
+    # bibliotecas sem uso: criptografia OpenSSL (o download usa o curl do Windows), banco de dados, XML etc.
+    *("DLLs/" + n for n in ("libcrypto-*.dll", "libssl-*.dll", "_ssl.pyd", "_hashlib.pyd", "sqlite3.dll",
+                            "_sqlite3.pyd", "_decimal.pyd", "_lzma.pyd", "_bz2.pyd", "_zstd.pyd", "_asyncio.pyd",
+                            "_overlapped.pyd", "_multiprocessing.pyd", "_wmi.pyd", "_ctypes_test.pyd",
+                            "_elementtree.pyd", "pyexpat.pyd", "_zoneinfo.pyd", "winsound.pyd", "_uuid.pyd")),
+    # Tcl/Tk: fusos horarios, extensoes antigas, demonstracoes e tabelas de idiomas asiaticos
+    *("tcl/" + n for n in ("tix*", "dde*", "reg*", "nmake", "tcl8.6/tzdata", "tcl8.6/opt0.4", "tk8.6/demos",
+                           "tk8.6/images", "tcl8.6/msgs/[!p]*", "tk8.6/msgs/[!p]*")),
+    *("tcl/tcl8.6/encoding/" + n for n in ("big5*", "cp9*", "euc*", "gb*", "jis*", "ksc*", "shiftjis*",
+                                           "mac*", "ebcdic*", "iso2022*")),
+)
 
 
 # copia os scripts de todas as pastas para uma so (e assim que o programa roda)
@@ -36,7 +52,8 @@ def juntar_app(destino, presentmon, licenca):
 def copiar_python(origem, destino):
     shutil.copytree(origem, destino)
     for parte in DISPENSAVEIS:
-        shutil.rmtree(os.path.join(destino, parte), ignore_errors=True)
+        for alvo in glob.glob(os.path.join(glob.escape(destino), parte)):
+            shutil.rmtree(alvo) if os.path.isdir(alvo) else os.remove(alvo)
     for padrao in ("**/*.pdb", "**/*.lib", "**/_test*.pyd"):
         for arquivo in glob.glob(os.path.join(destino, padrao), recursive=True):
             os.remove(arquivo)

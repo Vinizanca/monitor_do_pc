@@ -3,7 +3,7 @@
 # ======================================================================
 """Motor do instalador do Monitor do PC: componentes, instalacao e desinstalacao.
 Sem janelas: a interface (instalador.pyw) apenas chama estas funcoes."""
-import datetime, glob, json, os, shutil, subprocess, sys, tempfile, urllib.request, zipfile
+import datetime, glob, json, os, shutil, subprocess, sys, tempfile, zipfile
 import localizar
 import termos
 
@@ -326,9 +326,8 @@ def baixar(url, sha256, destino):
                                timeout=660, creationflags=SEM_JANELA)
             if r.returncode != 0:
                 raise RuntimeError(f"Falha no download (verifique a internet). {r.stderr.strip()[-200:]}")
-        else:
-            with urllib.request.urlopen(url, timeout=60) as origem, open(destino, "wb") as saida:
-                shutil.copyfileobj(origem, saida)
+        else:  # o Python embutido nao leva a criptografia propria; o curl vem no Windows 10 1803 ou mais novo
+            raise RuntimeError("Este Windows não tem o curl.exe (necessário o Windows 10 versão 1803 ou mais novo).")
         if localizar.sha256(destino) != sha256.lower():
             os.remove(destino)
             raise RuntimeError("O arquivo baixado não confere com o original e foi descartado.")
