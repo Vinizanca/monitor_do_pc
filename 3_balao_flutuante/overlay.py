@@ -36,12 +36,24 @@ def nome_tecla(mods, keysym):
 def linhas(d):
     """Texto do balao, sempre com a leitura mais recente (sem a animacao da janela)."""
     n = lambda k, s: "--" if d.get(k) is None else f"{d[k]:.0f}{s}"
-    minimo = "" if d.get("fps_1") is None else f"  (mín {d['fps_1']:.0f})"
-    todas = {"fps": ("FPS", n("fps", "") + minimo),
-             "cpu": ("CPU", f"{n('cpu', '%'):>4}  {n('temp_cpu', ' °C'):>6}"),
-             "gpu": ("GPU", f"{n('gpu', '%'):>4}  {n('temp_gpu', ' °C'):>6}"),
-             "ram": ("RAM", f"{n('ram', '%'):>4}")}
-    return [todas[i] for i in tema.opcoes["itens"]]
+    ver = lambda item: tema.visivel("balao", item)
+    saida = []
+    if ver("fps") or ver("fps1"):
+        partes = [n("fps", "")] if ver("fps") else []
+        if ver("fps1"):
+            partes.append(f"(mín {n('fps_1', '')})")
+        saida.append(("FPS", "  ".join(partes)))
+    for nome, uso, temp in (("CPU", "cpu", "temp_cpu"), ("GPU", "gpu", "temp_gpu")):
+        partes = ([f"{n(uso, '%'):>4}"] if ver(uso) else []) + ([f"{n(temp, ' °C'):>6}"] if ver(temp) else [])
+        if partes:
+            saida.append((nome, "  ".join(partes)))
+    if ver("ram"):
+        saida.append(("RAM", f"{n('ram', '%'):>4}"))
+    if ver("rede"):
+        numero = lambda k: "--" if d.get(k) is None else f"{d[k]:.1f}"
+        saida.append(("VRAM", f"{numero('vram')} GB"))
+        saida.append(("REDE", f"↓{numero('down')} ↑{numero('up')} MB/s"))
+    return saida or [("Balão", "vazio")]
 
 
 # Tecla global registrada no Windows.

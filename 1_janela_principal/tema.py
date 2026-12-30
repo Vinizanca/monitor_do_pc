@@ -34,9 +34,17 @@ TEMAS = {
                    "#ff2bd6", "#00e5ff", "#39ff14", "#ffe600", "#ff3b3b", "#000000", "#39ff14"),
 }
 FONTES = ["Segoe UI", "Bahnschrift", "Calibri", "Verdana", "Consolas"]
-ITENS_BALAO = {"fps": "FPS", "cpu": "CPU", "gpu": "GPU", "ram": "RAM"}
-OPCOES = {"nivel": True, "graficos": True, "sensores": True, "discos": True, "processos": True,
-          "fonte": "Segoe UI", "abrir_cpu": True, "abrir_ram": True, "opacidade": 85, "tamanho": 12, "itens": list(ITENS_BALAO)}
+# medidor: (nome, existe no monitor, existe no balao)
+ITENS = {
+    "cpu": ("Uso do processador", True, True), "ram": ("Uso da memória", True, True),
+    "gpu": ("Uso da placa de vídeo", True, True), "fps": ("FPS", True, True),
+    "fps1": ("FPS mínimo (1% low)", True, True), "temp_cpu": ("Temperatura do processador", True, True),
+    "temp_gpu": ("Temperatura da placa de vídeo", True, True), "discos": ("Atividade dos discos", True, False),
+    "rede": ("Memória de vídeo e rede", True, True), "processos": ("Programas que mais consomem", True, False),
+}
+# guarda o que esta ESCONDIDO: assim um medidor novo ja aparece para quem atualizar
+OPCOES = {"nivel": True, "graficos": True, "fonte": "Segoe UI", "abrir_cpu": True, "abrir_ram": True,
+          "opacidade": 85, "tamanho": 12, "ocultos_monitor": [], "ocultos_balao": ["rede"]}
 
 # valores em uso (preenchidos por aplicar)
 tema_atual = "Escuro"
@@ -77,7 +85,8 @@ def carregar(arquivo):
         opcoes["fonte"] = OPCOES["fonte"]
     opcoes["opacidade"] = max(30, min(100, opcoes["opacidade"]))
     opcoes["tamanho"] = max(9, min(24, opcoes["tamanho"]))
-    opcoes["itens"] = [i for i in ITENS_BALAO if i in opcoes["itens"]] or list(ITENS_BALAO)
+    for chave in ("ocultos_monitor", "ocultos_balao"):
+        opcoes[chave] = [i for i in ITENS if i in opcoes[chave]]
     aplicar()
 
 
@@ -107,8 +116,19 @@ def mudar_cor(chave, cor):
 # volta tudo ao padrao de fabrica
 def restaurar():
     global opcoes
-    opcoes = dict(OPCOES)
+    opcoes = {k: list(v) if isinstance(v, list) else v for k, v in OPCOES.items()}
     escolher("Escuro")
+
+
+# diz se um medidor aparece em "monitor" ou "balao"
+def visivel(onde, item):
+    return item not in opcoes["ocultos_" + onde]
+
+
+# mostra ou esconde um medidor
+def mostrar_item(onde, item, mostrar):
+    outros = [i for i in opcoes["ocultos_" + onde] if i != item]
+    opcoes["ocultos_" + onde] = outros if mostrar else outros + [item]
 
 
 # cor atual de um item

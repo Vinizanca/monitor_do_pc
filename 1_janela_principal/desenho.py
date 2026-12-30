@@ -106,14 +106,15 @@ class Desenho:
         c.create_oval(m+16, 74, m+28, 86, fill=cor, width=0)
         self.txt(m+40, 80, frase, 11)
 
-        # cartoes principais
-        lw = (W - 4*m) / 3
+        # cartoes principais: os escolhidos dividem a largura
+        cartoes = [c_ for c_ in (("cpu", "Processador (CPU)"), ("ram", "Memória (RAM)"),
+                                 ("gpu", "Placa de vídeo (GPU)")) if tema.visivel("monitor", c_[0])]
+        lw = (W - (len(cartoes)+1)*m) / max(1, len(cartoes))
         p = self.pecas
         modelos = {"cpu": (p.cpu, f"Fonte do uso: {d.get('fonte_cpu', 'Windows')}"),
                    "ram": (p.ram, d.get("ram_texto") or ""),
                    "gpu": (p.gpu, "  |  ".join(t for t in (p.vram, f"Fonte: {d.get('fonte_gpu', 'Windows')}") if t))}
-        for i, (k, titulo) in enumerate([("cpu", "Processador (CPU)"), ("ram", "Memória (RAM)"),
-                                         ("gpu", "Placa de vídeo (GPU)")]):
+        for i, (k, titulo) in enumerate(cartoes):
             x, y = m + i*(lw+m), 116
             self.caixa(x, y, lw, 220)
             v = self.mostrado.get(k, d.get(k))
@@ -143,12 +144,13 @@ class Desenho:
             self.txt(x+16, y+204, f"Na sessão: média {soma/n:.0f}%  |  máximo {maximo:.0f}%" if n else "", 9,
                      tema.SUAVE)
 
-        proximo = 350  # as partes escondidas nas Configuracoes nao ocupam espaco
+        proximo = 350 if cartoes else 116  # o que for escondido nao ocupa espaco
         # FPS e temperaturas
-        if tema.opcoes["sensores"]:
-            for i, (chave, titulo) in enumerate([("fps", "FPS médio e mínimo"),
-                                                 ("temp_cpu", "Temperatura do processador"),
-                                                 ("temp_gpu", "Temperatura da placa de vídeo")]):
+        sensores = [c_ for c_ in (("fps", "FPS médio e mínimo"), ("temp_cpu", "Temperatura do processador"),
+                                  ("temp_gpu", "Temperatura da placa de vídeo")) if tema.visivel("monitor", c_[0])]
+        if sensores:
+            lw = (W - (len(sensores)+1)*m) / len(sensores)
+            for i, (chave, titulo) in enumerate(sensores):
                 x, y = m + i*(lw+m), proximo
                 self.caixa(x, y, lw, 90)
                 self.txt(x+16, y+20, titulo, 11, tema.TITULO, True)
@@ -163,7 +165,8 @@ class Desenho:
                     numero = self.txt(x+16, y+48, f"{v:.0f} FPS", 20, tema.AZUL, True)
                     self.vivos[chave] = self.atualizador(numero, "{:.0f} FPS")
                     minimo = "--" if d.get("fps_1") is None else f"{d['fps_1']:.0f}"
-                    self.txt(x+lw-16, y+48, f"1% low: {minimo}", 13, tema.AMARELO, True, "e")
+                    if tema.visivel("monitor", "fps1"):
+                        self.txt(x+lw-16, y+48, f"1% low: {minimo}", 13, tema.AMARELO, True, "e")
                     self.txt(x+16, y+73, f"{d['fps_app'][:24]}  |  na sessão: {d['fps_media']:.0f}", 8, tema.SUAVE)
                 else:
                     quente = lambda t: tema.VERMELHO if t >= 85 else tema.AMARELO if t >= 75 else tema.VERDE
@@ -175,29 +178,33 @@ class Desenho:
 
         # discos, VRAM e rede
         meio = (W - 3*m) / 2  # largura de meia tela
-        if tema.opcoes["discos"]:
-            y = proximo
-            self.caixa(m, y, meio, 130)
+        ver_discos, ver_rede = tema.visivel("monitor", "discos"), tema.visivel("monitor", "rede")
+        larg = meio if ver_discos and ver_rede else W - 2*m
+        y = proximo
+        if ver_discos:
+            self.caixa(m, y, larg, 130)
             self.txt(m+16, y+20, "Atividade dos discos (não é o espaço usado)", 11, tema.TITULO, True)
             for j, disco in enumerate(como_lista(d.get("discos"))[:3]):
                 yy = y + 48 + j*28
                 self.txt(m+16, yy, disco["nome"], 10, negrito=True)
-                self.barra(m+50, yy-4, meio*.35, disco["ativo"], tema.AZUL)
-                self.txt(m+meio-16, yy, f"{disco['ativo']:.0f}%   lê {disco['leitura']:.1f}  |  grava {disco['escrita']:.1f} MB/s",
+                self.barra(m+50, yy-4, larg*.35, disco["ativo"], tema.AZUL)
+                self.txt(m+larg-16, yy, f"{disco['ativo']:.0f}%   lê {disco['leitura']:.1f}  |  grava {disco['escrita']:.1f} MB/s",
                          9, tema.SUAVE, ancora="e")
-            x = 2*m + meio
-            self.caixa(x, y, meio, 130)
+        if ver_rede:
+            x = W - m - larg
+            self.caixa(x, y, larg, 130)
             self.txt(x+16, y+20, "Memória de vídeo e rede", 11, tema.TITULO, True)
             fmt = lambda v, s: "indisponível" if v is None else f"{v:.2f} {s}"
             for j, (rotulo, valor) in enumerate([("VRAM em uso", fmt(d.get("vram"), "GB")),
                                                  ("Recebendo", fmt(d.get("down"), "MB/s")),
                                                  ("Enviando", fmt(d.get("up"), "MB/s"))]):
                 self.txt(x+16, y+48+j*28, rotulo, 10, tema.SUAVE)
-                self.txt(x+meio-16, y+48+j*28, valor, 10, negrito=True, ancora="e")
+                self.txt(x+larg-16, y+48+j*28, valor, 10, negrito=True, ancora="e")
+        if ver_discos or ver_rede:
             proximo += 144
 
         # processos (lista_processos.py)
-        if tema.opcoes["processos"]:
+        if tema.visivel("monitor", "processos"):
             self.desenhar_listas(d, proximo, meio, H, m)
 
         rodape = self.aviso_log or ("Histórico: historico.zip" if self.log else "")
