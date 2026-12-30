@@ -10,6 +10,7 @@ import overlay
 import pecas
 import tema
 from aparencia import JanelaAparencia
+from atualizar import Atualizacao
 import temperaturas
 from configuracao import DADOS, DEMO, PASTA, PORTATIL, RECURSOS
 from desenho import Desenho
@@ -24,7 +25,7 @@ except (AttributeError, OSError):
 
 
 # A janela principal. Herda o desenho, a janela "Onde esta" e a gravacao do historico.
-class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, GravacaoHistorico):
+class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, Atualizacao, GravacaoHistorico):
     # Prepara historico, leitores de FPS/temperatura, janela, coletor e balao.
     def __init__(self, raiz):
         self.raiz = raiz

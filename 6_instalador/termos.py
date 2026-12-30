@@ -2,7 +2,7 @@
 # TERMOS DE USO E AVISO DE PRIVACIDADE (LGPD) mostrados pelo instalador.
 # ======================================================================
 """Termos de Uso e Aviso de Privacidade do Monitor do PC."""
-VERSAO = "1.2"
+VERSAO = "1.3"
 DATA = "dezembro de 2026"
 
 
@@ -29,6 +29,7 @@ Não coletamos nome, CPF, e-mail, localização, conteúdo de arquivos, senhas, 
 Todos os dados ficam somente no seu computador. O Responsável não recebe, não acessa e não vende nenhum dado seu. O Programa não tem telemetria, publicidade nem rastreamento, e não envia o histórico a ninguém. A leitura dos sensores usa um servidor local restrito ao próprio computador (127.0.0.1, porta 8085).
 Há apenas as seguintes comunicações, sempre por ação sua:
  - Durante a instalação, os componentes marcados (LibreHardwareMonitor e PawnIO) são baixados das páginas oficiais dos autores no GitHub. O GitHub trata seu endereço IP conforme a própria política de privacidade.
+ - Se você clicar em "Atualizar", o Programa consulta e baixa a versão nova no GitHub. Ela só é instalada se você confirmar.
  - Se você clicar em "Consultar no VirusTotal", seu navegador abre o site do VirusTotal com o código SHA-256 do arquivo. O arquivo não é enviado, mas o VirusTotal recebe o código e seu endereço IP, conforme a política dele.
 
 5. FINALIDADE E BASE LEGAL (LGPD, Lei nº 13.709/2018)

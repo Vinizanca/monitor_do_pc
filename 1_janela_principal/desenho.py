@@ -94,7 +94,7 @@ class Desenho:
         W, H = max(c.winfo_width(), 860), max(c.winfo_height(), 780)
         m = 18
         self.txt(m, 30, "Monitor do PC", 18, tema.TITULO, True)
-        self.txt(W-270, 30, "DEMONSTRAÇÃO: dados simulados" if DEMO else f"{datetime.datetime.now():%H:%M:%S}",
+        self.txt(W-360, 30, "DEMONSTRAÇÃO: dados simulados" if DEMO else f"{datetime.datetime.now():%H:%M:%S}",
                  11, tema.AMARELO if DEMO else tema.SUAVE, DEMO, "e")
         if not self.dados:
             self.txt(W/2, H/2, self.erro or "Iniciando a coleta de dados...", 12,

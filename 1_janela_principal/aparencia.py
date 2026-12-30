@@ -36,7 +36,8 @@ class JanelaAparencia:
         self.topo = tk.Frame(self.raiz)
         self.botao_pecas = botao(self.topo, "Peças do PC", self.abrir_pecas)
         self.botao_config = botao(self.topo, "⚙ Configurações", self.abrir_configuracoes)
-        for b in (self.botao_pecas, self.botao_config):
+        self.botao_atualizar = botao(self.topo, "Atualizar", self.procurar_atualizacao)
+        for b in (self.botao_atualizar, self.botao_pecas, self.botao_config):
             b.pack(side="left", padx=3)
         self.topo.place(relx=1.0, x=-14, y=16, anchor="ne")
         self.janela_config = None
@@ -47,7 +48,7 @@ class JanelaAparencia:
         self.raiz.configure(bg=tema.FUNDO)
         self.tela.configure(bg=tema.FUNDO)
         self.topo.configure(bg=tema.FUNDO)
-        for b in (self.botao_pecas, self.botao_config):
+        for b in (self.botao_atualizar, self.botao_pecas, self.botao_config):
             b.configure(bg=tema.TRILHO, fg=tema.TEXTO, activebackground=tema.TRILHO,
                         activeforeground=tema.TEXTO, font=(tema.FONTE, 9))
         barra_de_titulo(self.raiz)

@@ -13,7 +13,8 @@ conferidos por SHA-256). A instalação pode criar uma tarefa agendada, uma regr
 incluir sua conta no grupo "Usuários de log de desempenho". Para remover, use "Aplicativos instalados" do Windows.
 
 ## Privacidade
-O programa não envia dados a ninguém. Só há conexão com a internet para baixar os componentes escolhidos e,
+O programa não envia dados a ninguém. Só há conexão com a internet para baixar os componentes escolhidos, quando
+você clica em "Atualizar" (GitHub) e,
 quando você clica em "Consultar no VirusTotal", para abrir o site no navegador.
 
 ## Gerar o .exe
@@ -32,6 +33,7 @@ LibreHardwareMonitor (MPL 2.0) e PawnIO.
 | | tema.py | Cores e classificação (Tranquilo, Alto, Muito alto) |
 | | configuracao.py | Pastas do programa, histórico e dados |
 | | lista_processos.py | Listas com todos os programas, rolagem e setas |
+| | atualizar.py | Botão "Atualizar": baixa a versão nova do GitHub quando você pede |
 | | aparencia.py | Janelas "Configurações" e "Peças do computador" |
 | 2_medicoes | medidor.py | CPU, RAM, discos, rede, GPU e processos |
 | | fps.py | FPS, usando o PresentMon |
