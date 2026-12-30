@@ -36,7 +36,8 @@ def nome_tecla(mods, keysym):
 def linhas(d):
     """Texto do balao, sempre com a leitura mais recente (sem a animacao da janela)."""
     n = lambda k, s: "--" if d.get(k) is None else f"{d[k]:.0f}{s}"
-    todas = {"fps": ("FPS", n("fps", "")),
+    minimo = "" if d.get("fps_1") is None else f"  (mín {d['fps_1']:.0f})"
+    todas = {"fps": ("FPS", n("fps", "") + minimo),
              "cpu": ("CPU", f"{n('cpu', '%'):>4}  {n('temp_cpu', ' °C'):>6}"),
              "gpu": ("GPU", f"{n('gpu', '%'):>4}  {n('temp_gpu', ' °C'):>6}"),
              "ram": ("RAM", f"{n('ram', '%'):>4}")}

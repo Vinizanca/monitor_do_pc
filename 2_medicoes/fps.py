@@ -1,10 +1,27 @@
 # ======================================================================
 # FPS: executa o PresentMon (Intel) e calcula os quadros por segundo do programa em uso.
 # ======================================================================
-import collections, csv, ctypes, glob, os, re, subprocess, threading, time
+import collections, csv, ctypes, glob, math, os, re, subprocess, threading, time
 
 IGNORAR = {"dwm.exe", "python.exe", "pythonw.exe", "monitorpc.exe", "<unknown>"}
 JANELA_FPS = 1.5  # segundos usados no FPS atual
+JANELA_MINIMO = 60  # segundos usados no FPS minimo (1% low)
+
+
+# FPS dos 1% de quadros mais lentos. "tempos": {duracao do quadro em decimos de ms: quantos quadros}
+def fps_minimo(tempos):
+    total = sum(tempos.values())
+    if total < 100:  # poucos quadros: o numero nao teria sentido
+        return None
+    faltam = piores = math.ceil(total / 100)
+    soma = 0.0
+    for duracao in sorted(tempos, reverse=True):
+        usados = min(faltam, tempos[duracao])
+        soma += usados * duracao / 10
+        faltam -= usados
+        if not faltam:
+            break
+    return 1000 * piores / soma if soma else None
 
 
 # Numero do processo da janela que esta em uso.
@@ -25,6 +42,9 @@ class LeitorFPS:
         self.trava = threading.Lock()
         self.quadros = collections.deque()  # (instante, programa, janela, ms, pid)
         self.sessao = {}                    # programa -> [quadros, soma_ms]
+        self.tempos = {}                    # programa -> {tempo de quadro: quantos} desde que abriu
+        self.recentes = collections.deque()  # (segundo, {programa: {tempo: quantos}}) do ultimo minuto
+        self.minimo_guardado = (0, None, None)  # (segundo, programa, valor): calcula uma vez por segundo
         exes = sorted(glob.glob(os.path.join(pasta, "PresentMon*.exe")))
         if not exes:
             self.status = "Falta o PresentMon na pasta"
@@ -76,6 +96,14 @@ class LeitorFPS:
                 s = self.sessao.setdefault((app, janela), [0, 0.0])
                 s[0] += 1
                 s[1] += ms
+                # contagem por duracao: ocupa pouco mesmo com horas de jogo
+                chave, decimos, segundo = (app, janela), round(ms * 10), int(agora)
+                self.tempos.setdefault(chave, collections.Counter())[decimos] += 1
+                if not self.recentes or self.recentes[-1][0] != segundo:
+                    self.recentes.append((segundo, {}))
+                    while segundo - self.recentes[0][0] >= JANELA_MINIMO:
+                        self.recentes.popleft()
+                self.recentes[-1][1].setdefault(chave, collections.Counter())[decimos] += 1
         detalhe = " ".join(mensagens)
         if re.search("denied|privilege|administrator", detalhe, re.I):
             self.status = "Sem permissão para medir FPS"
@@ -86,7 +114,7 @@ class LeitorFPS:
     # Calcula o FPS atual e a media da sessao.
     def atual(self, pid_frente=None):
         """FPS do programa em primeiro plano; sem quadros dele, usa o que mais gerou quadros.
-        Retorna (nome, fps, media_da_sessao)."""
+        Retorna (nome, fps, media_da_sessao, minimo_1pct)."""
         with self.trava:
             limite = time.time() - JANELA_FPS
             grupos, da_frente = {}, set()
@@ -102,7 +130,19 @@ class LeitorFPS:
             chave = max(da_frente or grupos, key=lambda k: grupos[k][0])
             n, soma = grupos[chave]
             tn, tsoma = self.sessao[chave]
-            return chave[0], 1000 * n / soma, 1000 * tn / tsoma
+        return chave[0], 1000 * n / soma, 1000 * tn / tsoma, self.minimo(chave)
+
+    # FPS minimo (1% low) do programa no ultimo minuto.
+    def minimo(self, chave):
+        agora = int(time.time())
+        if self.minimo_guardado[:2] != (agora, chave):
+            soma = collections.Counter()
+            with self.trava:
+                for segundo, grupos in self.recentes:
+                    if agora - segundo < JANELA_MINIMO:
+                        soma.update(grupos.get(chave, {}))
+            self.minimo_guardado = (agora, chave, fps_minimo(soma))
+        return self.minimo_guardado[2]
 
     # Encerra o PresentMon.
     def fechar(self):

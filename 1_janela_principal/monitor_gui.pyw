@@ -155,11 +155,11 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, Atualiz
     # Junta FPS, temperaturas e uso, preferindo o Libre e usando o Windows como reserva.
     def medidas(self):
         if DEMO:
-            return {"fps": 152.0, "fps_media": 149.0, "fps_app": "jogo.exe", "temp_cpu": 68.0, "temp_gpu": 72.0}
+            return {"fps": 152.0, "fps_1": 98.0, "fps_media": 149.0, "fps_app": "jogo.exe", "temp_cpu": 68.0, "temp_gpu": 72.0}
         atual = self.fps.atual(fps.pid_em_primeiro_plano())
         sensores = self.temp.valores
         m = {"fps_app": atual[0] if atual else "", "fps": atual[1] if atual else None,
-             "fps_media": atual[2] if atual else None}
+             "fps_media": atual[2] if atual else None, "fps_1": atual[3] if atual else None}
         for k in ("temp_cpu", "temp_gpu", "temp_hotspot"):
             m[k] = sensores.get(k)
         # uso e VRAM: sensores do Libre quando existirem; senao, contadores do Windows

@@ -146,7 +146,7 @@ class Desenho:
         proximo = 350  # as partes escondidas nas Configuracoes nao ocupam espaco
         # FPS e temperaturas
         if tema.opcoes["sensores"]:
-            for i, (chave, titulo) in enumerate([("fps", "FPS médio (últimos 1,5 s)"),
+            for i, (chave, titulo) in enumerate([("fps", "FPS médio e mínimo"),
                                                  ("temp_cpu", "Temperatura do processador"),
                                                  ("temp_gpu", "Temperatura da placa de vídeo")]):
                 x, y = m + i*(lw+m), proximo
@@ -162,6 +162,8 @@ class Desenho:
                 elif chave == "fps":
                     numero = self.txt(x+16, y+48, f"{v:.0f} FPS", 20, tema.AZUL, True)
                     self.vivos[chave] = self.atualizador(numero, "{:.0f} FPS")
+                    minimo = "--" if d.get("fps_1") is None else f"{d['fps_1']:.0f}"
+                    self.txt(x+lw-16, y+48, f"1% low: {minimo}", 13, tema.AMARELO, True, "e")
                     self.txt(x+16, y+73, f"{d['fps_app'][:24]}  |  na sessão: {d['fps_media']:.0f}", 8, tema.SUAVE)
                 else:
                     quente = lambda t: tema.VERMELHO if t >= 85 else tema.AMARELO if t >= 75 else tema.VERDE

@@ -6,7 +6,7 @@ import csv, datetime, glob, os, zipfile, zlib
 from tema import como_lista
 
 COLUNAS = ["Hora", "CPU_pct", "RAM_pct", "GPU_pct", "VRAM_GB", "Maior_processo_CPU",
-           "FPS", "Programa_FPS", "Temp_CPU_C", "Temp_GPU_C"]
+           "FPS", "Programa_FPS", "Temp_CPU_C", "Temp_GPU_C", "FPS_1pct"]
 
 
 # Une os CSVs de versoes antigas em um so.
@@ -92,7 +92,7 @@ class GravacaoHistorico:
                 w.writerow([f"{datetime.datetime.now():%d/%m/%Y %H:%M:%S}"] +
                            [num(d.get(k)) for k in ("cpu", "ram", "gpu", "vram")] +
                            [top[0]["nome"] if top else "", num(d.get("fps")), d.get("fps_app", ""),
-                            num(d.get("temp_cpu")), num(d.get("temp_gpu"))])
+                            num(d.get("temp_cpu")), num(d.get("temp_gpu")), num(d.get("fps_1"))])
             self.aviso_log = ""
         except OSError:
             self.aviso_log = "Não foi possível gravar o histórico (o CSV está aberto?)"
