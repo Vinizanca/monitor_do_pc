@@ -102,6 +102,8 @@ class Desenho:
             return
         d = self.dados
         cor, frase = (tema.VERMELHO, self.erro[:150]) if self.erro else self.resumo_simples()
+        if d.get("alerta") and not self.erro:
+            cor, frase = tema.VERMELHO, d["alerta"]
         self.caixa(m, 58, W-2*m, 44)
         c.create_oval(m+16, 74, m+28, 86, fill=cor, width=0)
         self.txt(m+40, 80, frase, 11)

@@ -9,6 +9,7 @@ import medidor
 import overlay
 import pecas
 import tema
+from alertas import AlertaTemperatura
 from aparencia import JanelaAparencia
 from atualizar import Atualizacao
 import temperaturas
@@ -25,7 +26,7 @@ except (AttributeError, OSError):
 
 
 # A janela principal. Herda o desenho, a janela "Onde esta" e a gravacao do historico.
-class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, Atualizacao, GravacaoHistorico):
+class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaTemperatura, Atualizacao, GravacaoHistorico):
     # Prepara historico, leitores de FPS/temperatura, janela, coletor e balao.
     def __init__(self, raiz):
         self.raiz = raiz
@@ -41,6 +42,7 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, Atualiz
         self.estava_minimizado = False
         self.vivos = {}  # partes da tela que a animacao atualiza sem redesenhar tudo
         self.erro = ""
+        self.alertas_ativos = set()
         self.cortes = {}  # textos ja encurtados
         self.ultima = time.time()
         # a sessao atual fica em CSV; ao fechar, ela entra no historico.zip
@@ -155,7 +157,7 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, Atualiz
     # Junta FPS, temperaturas e uso, preferindo o Libre e usando o Windows como reserva.
     def medidas(self):
         if DEMO:
-            return {"fps": 152.0, "fps_1": 98.0, "fps_media": 149.0, "fps_app": "jogo.exe", "temp_cpu": 68.0, "temp_gpu": 72.0}
+            return {"alerta": "", "fps": 152.0, "fps_1": 98.0, "fps_media": 149.0, "fps_app": "jogo.exe", "temp_cpu": 68.0, "temp_gpu": 72.0}
         atual = self.fps.atual(fps.pid_em_primeiro_plano())
         sensores = self.temp.valores
         m = {"fps_app": atual[0] if atual else "", "fps": atual[1] if atual else None,
@@ -167,6 +169,7 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, Atualiz
             do_libre = sensores.get(k)
             m[k] = do_libre if do_libre is not None else self.windows.get(k)
             m["fonte_" + k] = "Libre" if do_libre is not None else "Windows"
+        m["alerta"] = self.alerta_de_temperatura(m)
         return m
 
     # Leva numeros e barras suavemente ate o valor mais recente.
@@ -178,7 +181,11 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, Atualiz
         mudaram, redesenhar = [], False
         if self.dados:
             if agora - self.ultima_medida >= 0.5:  # FPS e temperatura nao esperam o coletor
+                antes = self.dados.get("alerta")
                 self.dados.update(self.medidas())
+                redesenhar = bool(antes) != bool(self.dados.get("alerta"))
+                if redesenhar:
+                    mudaram.append("alerta")
                 self.ultima_medida = agora
             for k in ("cpu", "ram", "gpu", "fps", "temp_cpu", "temp_gpu"):
                 alvo, atual = self.dados.get(k), self.mostrado.get(k)
@@ -195,7 +202,7 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, Atualiz
                 self.desenhar()
             else:
                 for k in mudaram:
-                    if k in self.vivos and self.mostrado[k] is not None:
+                    if k in self.vivos and self.mostrado.get(k) is not None:
                         self.vivos[k](self.mostrado[k])
         # rapido so enquanto algum numero se move; parado ou minimizado, acorda bem menos
         self.raiz.after(100 if mudaram and not self.minimizado() else 500, self.animar)

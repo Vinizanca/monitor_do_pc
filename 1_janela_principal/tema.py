@@ -44,7 +44,8 @@ ITENS = {
 }
 # guarda o que esta ESCONDIDO: assim um medidor novo ja aparece para quem atualizar
 OPCOES = {"nivel": True, "graficos": True, "fonte": "Segoe UI", "abrir_cpu": True, "abrir_ram": True,
-          "opacidade": 85, "tamanho": 12, "ocultos_monitor": [], "ocultos_balao": ["rede"]}
+          "opacidade": 85, "tamanho": 12, "ocultos_monitor": [], "ocultos_balao": ["rede"],
+          "alerta": True, "alerta_som": True, "limite_cpu": 85, "limite_gpu": 85}
 
 # valores em uso (preenchidos por aplicar)
 tema_atual = "Escuro"
@@ -85,6 +86,8 @@ def carregar(arquivo):
         opcoes["fonte"] = OPCOES["fonte"]
     opcoes["opacidade"] = max(30, min(100, opcoes["opacidade"]))
     opcoes["tamanho"] = max(9, min(24, opcoes["tamanho"]))
+    opcoes["limite_cpu"] = max(60, min(100, opcoes["limite_cpu"]))
+    opcoes["limite_gpu"] = max(60, min(110, opcoes["limite_gpu"]))
     for chave in ("ocultos_monitor", "ocultos_balao"):
         opcoes[chave] = [i for i in ITENS if i in opcoes[chave]]
     aplicar()

@@ -34,6 +34,7 @@ LibreHardwareMonitor (MPL 2.0) e PawnIO.
 | | configuracao.py | Pastas do programa, histórico e dados |
 | | lista_processos.py | Listas com todos os programas, rolagem e setas |
 | | atualizar.py | Botão "Atualizar": baixa a versão nova do GitHub quando você pede |
+| | alertas.py | Alerta de temperatura |
 | | aparencia.py | Janela "Configurações", com as áreas do menu lateral |
 | 2_medicoes | medidor.py | CPU, RAM, discos, rede, GPU e processos |
 | | fps.py | FPS, usando o PresentMon |

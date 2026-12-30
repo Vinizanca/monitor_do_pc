@@ -236,6 +236,9 @@ class Balao:
     def desenhar(self):
         d = self.obter() or {}
         texto = "\n".join(f"{a}  {b}" for a, b in linhas(d))
+        cor = tema.VERMELHO if d.get("alerta") else tema.BALAO_TEXTO
+        if cor != self.texto.cget("fg"):
+            self.texto.configure(fg=cor)
         if texto != self.texto.cget("text"):
             self.texto.configure(text=texto)
             self.posicionar()
