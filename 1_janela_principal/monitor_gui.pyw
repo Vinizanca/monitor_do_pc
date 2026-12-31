@@ -252,8 +252,16 @@ def prioridade_baixa():
         k.SetPriorityClass(ctypes.c_void_p(-1), 0x4000)  # -1: este processo; abaixo do normal
 
 
+# Abre o monitor de novo, com o mesmo Python e as mesmas opcoes.
+def abrir_de_novo():
+    subprocess.Popen([sys.executable, "-E", "-s", os.path.abspath(__file__), *sys.argv[1:]],
+                     cwd=os.path.dirname(os.path.abspath(__file__)), close_fds=True)
+
+
 if __name__ == "__main__":
     prioridade_baixa()
     janela = tk.Tk()
-    Monitor(janela)
+    monitor = Monitor(janela)
     janela.mainloop()
+    if monitor.reiniciar:  # depois de atualizar, ja com tudo encerrado
+        abrir_de_novo()

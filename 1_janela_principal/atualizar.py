@@ -93,6 +93,7 @@ def instalar(novos, pasta):
 # Parte do Monitor com o botao de atualizar.
 class Atualizacao:
     consultou_atualizacao = False
+    reiniciar = False
 
     # Executa uma tarefa demorada sem travar a janela e entrega o resultado depois.
     def em_segundo_plano(self, tarefa, depois):
@@ -147,13 +148,13 @@ class Atualizacao:
     # Pergunta e so instala se a pessoa confirmar.
     def oferecer_atualizacao(self, novidade, novos):
         if not messagebox.askyesno("Atualização disponível", f"Há uma versão nova do Monitor do PC:\n\n{novidade}\n\n"
-                                   "Deseja atualizar agora?", parent=self.raiz):
+                                   "Deseja atualizar agora? O monitor reinicia sozinho.", parent=self.raiz):
             return
 
         def terminou(_):
-            self.botao_atualizar.configure(text="Reabra o monitor")
-            messagebox.showinfo("Atualizar", "Atualizado. Feche e abra o monitor para usar a versão nova.",
-                                parent=self.raiz)
+            self.botao_atualizar.configure(text="Reiniciando...")
+            self.reiniciar = True
+            self.fechar()  # encerra tudo direito; o monitor novo abre logo em seguida
 
         self.botao_atualizar.configure(text="Instalando...", state="disabled")
         self.em_segundo_plano(lambda: instalar(novos, AQUI), terminou)

@@ -2,7 +2,7 @@
 # LIMPEZA: apaga arquivos temporarios antigos e desativa programas que iniciam com o Windows.
 # ======================================================================
 """So mexe em pastas conhecidas, nunca segue atalhos de pasta (juncoes) e nao apaga programas."""
-import ctypes, os, stat, struct, time
+import ctypes, fnmatch, glob, os, stat, struct, subprocess, time
 
 from configuracao import AQUI, DADOS
 
@@ -13,24 +13,61 @@ ATALHO_DE_PASTA = 0x400   # FILE_ATTRIBUTE_REPARSE_POINT (juncoes e links)
 CATEGORIAS = (
     ("temp_usuario", "Arquivos temporários do seu usuário", True, "Sobras de programas e instaladores."),
     ("temp_windows", "Arquivos temporários do Windows", True, "Sem administrador, boa parte pode ser mantida."),
+    ("internet", "Temporários da Internet", True, "Cache antigo da web. Anexos do Outlook ficam."),
+    ("apps", "Temporários de apps da Store", True, "Pasta temporária de cada app e cache da Store."),
+    ("edge", "Cache do Microsoft Edge", False, "Feche o Edge antes. Sites carregam do zero."),
+    ("miniaturas", "Miniaturas e ícones", False, "O Windows recria; os em uso ficam."),
+    ("drivers", "Sobras de drivers (NVIDIA e AMD)", False, "Arquivos extraídos pelos instaladores."),
     ("erros", "Relatórios e despejos de erro", True, "Registros de programas que travaram."),
     ("sombras", "Cache de sombreadores (DirectX)", False,
-     "Os jogos recriam; podem engasgar nas primeiras partidas."),
+     "Jogos recriam e podem engasgar no início."),
     ("lixeira", "Lixeira", False, "Apagado da Lixeira não volta."),
 )
+
+
+# categorias em que so alguns nomes podem ser apagados
+SOMENTE = {"miniaturas": ("thumbcache_*.db", "iconcache_*.db")}
+# pastas que nunca entram, mesmo dentro de uma categoria
+PRESERVAR = {"internet": ("Content.Outlook",)}  # anexos abertos e editados pelo Outlook
 
 
 # pastas de cada categoria, montadas a partir das variaveis do Windows
 def pastas(categoria, ambiente=os.environ):
     local, windows = ambiente.get("LOCALAPPDATA", ""), ambiente.get("SystemRoot", "")
+    disco = ambiente.get("SystemDrive", "") + os.sep
+    edge = (local, "Microsoft", "Edge", "User Data", "*")
     opcoes = {
+        "internet": [(local, "Microsoft", "Windows", "INetCache")],
+        # LocalCache de outros apps pode guardar dados deles; por isso so o da Store
+        "apps": [(local, "Packages", "*", "TempState"),
+                 (local, "Packages", "Microsoft.WindowsStore_8wekyb3d8bbwe", "LocalCache")],
+        "edge": [edge + ("Cache", "Cache_Data"), edge + ("Code Cache",), edge + ("GPUCache",)],
+        "miniaturas": [(local, "Microsoft", "Windows", "Explorer")],
+        "drivers": [(disco, "NVIDIA"), (disco, "AMD")],
         "temp_usuario": [(local, "Temp")],
         "temp_windows": [(windows, "Temp")],
         "erros": [(local, "CrashDumps"), (local, "Microsoft", "Windows", "WER")],
         "sombras": [(local, "D3DSCache")],
     }
     # sem a variavel, o caminho ficaria relativo a pasta atual: nesse caso nao usa
-    return [os.path.join(*partes) for partes in opcoes.get(categoria, ()) if os.path.isabs(partes[0])]
+    achadas = []
+    for base, *resto in opcoes.get(categoria, ()):
+        # sem a variavel do Windows, o caminho ficaria relativo ou apontaria para outra pasta
+        if not os.path.isabs(base) or (categoria == "drivers" and not ambiente.get("SystemDrive")):
+            continue
+        if "*" in resto:
+            achadas += sorted(glob.glob(os.path.join(glob.escape(base), *resto)))
+        else:
+            achadas.append(os.path.join(base, *resto))
+    return achadas
+
+
+def edge_aberto():
+    try:
+        import localizar
+        return bool(localizar.processos_com_nome("msedge"))
+    except (AttributeError, OSError):
+        return True  # na duvida, nao mexe
 
 
 def _atalho(info):
@@ -53,7 +90,7 @@ def _antigo(info, agora):
 
 
 # lista os arquivos antigos de uma pasta: [(caminho, tamanho)]
-def procurar(raiz, agora=None, proteger=None):
+def procurar(raiz, agora=None, proteger=None, somente=(), preservar=()):
     agora = time.time() if agora is None else agora
     proteger = protegidas() if proteger is None else proteger
     achados = []
@@ -74,9 +111,13 @@ def procurar(raiz, agora=None, proteger=None):
                         continue
                     if _atalho(info) or any(_dentro(os.path.realpath(item.path), p) for p in proteger):
                         continue
+                    nome = item.name.lower()
                     if stat.S_ISDIR(info.st_mode):
-                        pilha.append(item.path)
-                    elif stat.S_ISREG(info.st_mode) and _antigo(info, agora):
+                        # com filtro de nomes, olha so a propria pasta
+                        if not somente and nome not in (p.lower() for p in preservar):
+                            pilha.append(item.path)
+                    elif (stat.S_ISREG(info.st_mode) and _antigo(info, agora)
+                          and (not somente or any(fnmatch.fnmatch(nome, f) for f in somente))):
                         achados.append((item.path, info.st_size))
         except OSError:
             pass  # sem permissao
@@ -150,7 +191,11 @@ def analisar(escolhidas):
             itens, tamanho = lixeira_tamanho()
             resultado[cat] = ([], itens, tamanho)
             continue
-        grupos = [(raiz, procurar(raiz)) for raiz in pastas(cat)]
+        if cat == "edge" and edge_aberto():
+            resultado[cat] = ([], 0, 0)
+            continue
+        grupos = [(raiz, procurar(raiz, somente=SOMENTE.get(cat, ()), preservar=PRESERVAR.get(cat, ())))
+                  for raiz in pastas(cat)]
         resultado[cat] = (grupos, sum(len(a) for _, a in grupos), sum(t for _, a in grupos for _, t in a))
     return resultado
 
@@ -166,6 +211,9 @@ def limpar(resultado):
             elif quantidade:
                 total[2] += quantidade
             continue
+        if cat == "edge" and edge_aberto():  # foi aberto depois da analise
+            total[2] += quantidade
+            continue
         for raiz, achados in grupos:
             total = [a + b for a, b in zip(total, apagar(raiz, achados))]
     return tuple(total)
@@ -177,6 +225,25 @@ def tamanho_legivel(n):
             return f"{n:.0f} {unidade}"
         n /= 1024
     return f"{n:.1f} GB".replace(".", ",")
+
+
+# ---------- ferramentas do proprio Windows ----------
+def _sistema(nome):
+    return os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", nome)
+
+
+# Limpeza de Disco: atualizacoes, Windows.old e despejos, pelo caminho que a Microsoft oferece
+def abrir_limpeza_de_disco():
+    subprocess.Popen([_sistema("cleanmgr.exe")])
+
+
+# reduz a pasta WinSxS com o DISM; o Windows pede a permissao de administrador
+def limpar_componentes():
+    comando = f'/k ""{_sistema("Dism.exe")}" /online /cleanup-image /startcomponentcleanup"'
+    abrir = ctypes.windll.shell32.ShellExecuteW
+    abrir.restype = ctypes.c_void_p
+    if (abrir(None, "runas", _sistema("cmd.exe"), comando, None, 1) or 0) <= 32:
+        raise OSError("A permissão de administrador não foi concedida.")
 
 
 # ---------- programas que iniciam com o Windows ----------

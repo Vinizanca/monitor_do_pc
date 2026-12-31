@@ -52,7 +52,8 @@ def montar(app, pagina):
     corpo.grid_rowconfigure(0, weight=1)
     corpo.grid_columnconfigure(0, weight=1)
     quadros = []
-    for nome, parte in (("Arquivos temporários", _temporarios), ("Iniciar com o Windows", _inicializacao)):
+    for nome, parte in (("Arquivos temporários", _temporarios), ("Iniciar com o Windows", _inicializacao),
+                        ("Sistema", _sistema)):
         quadro = app.pintar(tk.Frame(corpo), bg="fundo")
         quadro.grid(row=0, column=0, sticky="nsew")
         parte(app, quadro)
@@ -65,12 +66,20 @@ def _temporarios(app, quadro):
     app.texto_config(quadro, "Só arquivos com mais de 24 horas são apagados. Os que estiverem em uso ficam.",
                      "suave", 9).pack(fill="x", pady=(0, 6))
     marcados, linhas = {}, {}
-    for ident, nome, padrao, explicacao in limpeza.CATEGORIAS:
+    grade = app.pintar(tk.Frame(quadro), bg="fundo")  # duas colunas, para caber na janela
+    grade.pack(fill="x")
+    grade.grid_columnconfigure((0, 1), weight=1, uniform="coluna")
+    metade = (len(limpeza.CATEGORIAS) + 1) // 2
+    for n, (ident, nome, padrao, explicacao) in enumerate(limpeza.CATEGORIAS):
+        celula = app.pintar(tk.Frame(grade), bg="fundo")
+        celula.grid(row=n % metade, column=n // metade, sticky="nw", pady=(4, 0))
         marcados[ident] = padrao
-        app.marcar(quadro, nome, lambda i=ident: marcados[i],
-                   lambda v, i=ident: (marcados.update({i: v}), descartar())).pack(anchor="w", pady=(6, 0))
-        linhas[ident] = (app.texto_config(quadro, "      " + explicacao, "suave", 9), explicacao)
-        linhas[ident][0].pack(fill="x")
+        caixa = app.marcar(celula, nome, lambda i=ident: marcados[i],
+                           lambda v, i=ident: (marcados.update({i: v}), descartar()))
+        caixa.configure(wraplength=240, justify="left")
+        caixa.pack(anchor="w")
+        linhas[ident] = (app.texto_config(celula, explicacao, "suave", 8, wraplength=250), explicacao)
+        linhas[ident][0].pack(fill="x", padx=(24, 0))
 
     estado = {"analise": None, "ocupado": False}
     botoes = app.pintar(tk.Frame(quadro), bg="fundo")
@@ -82,7 +91,7 @@ def _temporarios(app, quadro):
         estado["analise"] = None
         apagar.configure(state="disabled")
         for rotulo, explicacao in linhas.values():
-            rotulo.configure(text="      " + explicacao)
+            rotulo.configure(text=explicacao)
 
     def ocupar(sim, texto=""):
         estado["ocupado"] = sim
@@ -105,7 +114,10 @@ def _temporarios(app, quadro):
                 return
             estado["analise"] = resultado
             for ident, (_, quantos, tamanho) in resultado.items():
-                linhas[ident][0].configure(text=f"      {quantos} itens, {limpeza.tamanho_legivel(tamanho)}")
+                texto = f"{quantos} itens, {limpeza.tamanho_legivel(tamanho)}"
+                if ident == "edge" and limpeza.edge_aberto():
+                    texto = "O Edge está aberto. Feche e analise de novo."
+                linhas[ident][0].configure(text=texto)
             total = sum(r[2] for r in resultado.values())
             if not sum(r[1] for r in resultado.values()):
                 estado["analise"] = None
@@ -146,6 +158,34 @@ def _temporarios(app, quadro):
     apagar.configure(state="disabled")
     apagar.pack(side="left")
     aviso.pack(fill="x")
+
+
+def _sistema(app, quadro):
+    def executar(acao, pergunta=None):
+        if pergunta and not messagebox.askyesno("Limpeza do sistema", pergunta, parent=app.janela_config,
+                                                default="no"):
+            return
+        try:
+            acao()
+        except (OSError, AttributeError) as e:
+            messagebox.showwarning("Limpeza do sistema", str(e), parent=app.janela_config)
+
+    def bloco(titulo, texto, rotulo, acao):
+        app.titulo_config(quadro, titulo)
+        app.texto_config(quadro, texto, "suave", 9, wraplength=520).pack(fill="x")
+        app.botao_leve(quadro, rotulo, acao).pack(anchor="w", pady=(6, 10))
+
+    bloco("Limpeza de Disco do Windows",
+          "Para Windows Update, Otimização de Entrega, instalação anterior (Windows.old) e despejos de tela azul. "
+          "Na janela que abrir, clique em \"Limpar arquivos do sistema\" e marque o que quiser. "
+          "Sem o Windows.old, não dá para voltar à versão anterior.",
+          "Abrir Limpeza de Disco", lambda: executar(limpeza.abrir_limpeza_de_disco))
+    bloco("Sobras de atualizações (WinSxS)",
+          "Usa o comando DISM da Microsoft. Pede administrador, demora alguns minutos e mostra o andamento.",
+          "Limpar com o DISM", lambda: executar(limpeza.limpar_componentes,
+                                                "Executar a limpeza de componentes do Windows agora?"))
+    app.texto_config(quadro, "O monitor não apaga à mão Prefetch, cache de fontes, DriverStore nem os logs de "
+                     "instalação: o Windows usa ou gerencia essas pastas.", "suave", 9, wraplength=520).pack(fill="x")
 
 
 def _inicializacao(app, quadro):
