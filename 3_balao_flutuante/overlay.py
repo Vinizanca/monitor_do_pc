@@ -53,6 +53,8 @@ def linhas(d):
             saida.append(("   " if partes else nome, extra))
     if ver("ram"):
         saida.append(("RAM", f"{n('ram', '%'):>4}"))
+    if ver("ping"):
+        saida.append(("PING", "--" if d.get("ping") is None else f"{d['ping']:.0f} ms"))
     if ver("rede"):
         numero = lambda k: "--" if d.get(k) is None else f"{d[k]:.1f}"
         saida.append(("VRAM", f"{numero('vram')} GB"))

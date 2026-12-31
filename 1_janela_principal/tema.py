@@ -42,7 +42,8 @@ ITENS = {
     "temp_gpu": ("Temperatura da placa de vídeo", True, True),
     "extra_cpu": ("Frequência e watts do processador", True, True),
     "extra_gpu": ("Frequência, watts e ventoinha da placa", True, True), "discos": ("Atividade dos discos", True, False),
-    "rede": ("Memória de vídeo e rede", True, True), "processos": ("Programas que mais consomem", True, False),
+    "rede": ("Memória de vídeo e rede", True, True), "ping": ("Ping (internet)", True, True),
+    "espaco": ("Espaço livre nos discos", True, False), "processos": ("Programas que mais consomem", True, False),
 }
 # guarda o que esta ESCONDIDO: assim um medidor novo ja aparece para quem atualizar
 OPCOES = {"nivel": True, "graficos": True, "fonte": "Segoe UI", "abrir_cpu": True, "abrir_ram": True,

@@ -149,14 +149,14 @@ class Desenho:
         proximo = 350 if cartoes else 116  # o que for escondido nao ocupa espaco
         # FPS e temperaturas
         sensores = [c_ for c_ in (("fps", "FPS médio e mínimo"), ("temp_cpu", "Temperatura do processador"),
-                                  ("temp_gpu", "Temperatura da placa de vídeo"))
+                                  ("temp_gpu", "Temperatura da placa"), ("ping", "Ping da internet"))
                     if tema.visivel("monitor", c_[0]) or tema.visivel("monitor", c_[0].replace("temp_", "extra_"))]
         if sensores:
             lw = (W - (len(sensores)+1)*m) / len(sensores)
             for i, (chave, titulo) in enumerate(sensores):
                 x, y = m + i*(lw+m), proximo
                 self.caixa(x, y, lw, 90)
-                self.txt(x+16, y+20, titulo, 11, tema.TITULO, True)
+                self.txt(x+16, y+20, self.caber(titulo, lw-28, 11, True), 11, tema.TITULO, True)
                 v = self.mostrado.get(chave, d.get(chave))
                 peca = chave[5:] if chave.startswith("temp_") else ""
                 extra = tema.texto_extra(d, peca) if peca and tema.visivel("monitor", "extra_" + peca) else ""
@@ -164,17 +164,23 @@ class Desenho:
                     self.txt(x+16, y+73, self.caber(extra, lw-32, 9), 9, tema.TEXTO)
                 if v is None or d.get(chave) is None:
                     motivo = ""
-                    if not DEMO:
+                    if chave == "ping":
+                        motivo = "sem resposta da internet"
+                    elif not DEMO:
                         motivo = self.fps.status if chave == "fps" else self.temp.status
                     self.txt(x+16, y+48, "--", 20, tema.SUAVE, True)
                     if not extra:
                         self.txt(x+16, y+73, motivo, 8, tema.SUAVE)
+                elif chave == "ping":
+                    ruim = tema.VERMELHO if v >= 120 else tema.AMARELO if v >= 60 else tema.VERDE
+                    self.txt(x+16, y+48, f"{v:.0f} ms", 20, ruim, True)
+                    self.txt(x+16, y+73, "até o servidor 1.1.1.1 (não é o do jogo)", 8, tema.SUAVE)
                 elif chave == "fps":
                     numero = self.txt(x+16, y+48, f"{v:.0f} FPS", 20, tema.AZUL, True)
                     self.vivos[chave] = self.atualizador(numero, "{:.0f} FPS")
                     minimo = "--" if d.get("fps_1") is None else f"{d['fps_1']:.0f}"
                     if tema.visivel("monitor", "fps1"):
-                        self.txt(x+lw-16, y+48, f"1% low: {minimo}", 13, tema.AMARELO, True, "e")
+                        self.txt(x+lw-16, y+48, f"1% low: {minimo}", 13 if lw > 300 else 10, tema.AMARELO, True, "e")
                     self.txt(x+16, y+73, f"{d['fps_app'][:24]}  |  na sessão: {d['fps_media']:.0f}", 8, tema.SUAVE)
                 else:
                     quente = lambda t: tema.VERMELHO if t >= 85 else tema.AMARELO if t >= 75 else tema.VERDE
@@ -187,18 +193,33 @@ class Desenho:
 
         # discos, VRAM e rede
         meio = (W - 3*m) / 2  # largura de meia tela
-        ver_discos, ver_rede = tema.visivel("monitor", "discos"), tema.visivel("monitor", "rede")
+        ver_uso, ver_espaco = tema.visivel("monitor", "discos"), tema.visivel("monitor", "espaco")
+        ver_discos, ver_rede = ver_uso or ver_espaco, tema.visivel("monitor", "rede")
+        livres = d.get("espaco") or {}
         larg = meio if ver_discos and ver_rede else W - 2*m
         y = proximo
         if ver_discos:
             self.caixa(m, y, larg, 130)
-            self.txt(m+16, y+20, "Atividade dos discos (não é o espaço usado)", 11, tema.TITULO, True)
-            for j, disco in enumerate(como_lista(d.get("discos"))[:3]):
+            titulo = "Atividade dos discos (não é o espaço usado)" if ver_uso else "Espaço livre nos discos"
+            if ver_uso and ver_espaco:
+                titulo = "Discos: atividade e espaço livre"
+            self.txt(m+16, y+20, titulo, 11, tema.TITULO, True)
+            linhas = como_lista(d.get("discos")) if ver_uso else [{"nome": n} for n in livres]
+            for j, disco in enumerate(linhas[:3]):
                 yy = y + 48 + j*28
-                self.txt(m+16, yy, disco["nome"], 10, negrito=True)
-                self.barra(m+50, yy-4, larg*.35, disco["ativo"], tema.AZUL)
-                self.txt(m+larg-16, yy, f"{disco['ativo']:.0f}%   lê {disco['leitura']:.1f}  |  grava {disco['escrita']:.1f} MB/s",
-                         9, tema.SUAVE, ancora="e")
+                nome = disco["nome"]
+                self.txt(m+16, yy, nome, 10, negrito=True)
+                livre = livres.get(nome[:2]) if ver_espaco else None
+                texto = f"{livre[0]:.0f} GB livres" if livre else ""
+                if ver_uso:
+                    atividade = f"{disco['ativo']:.0f}%  lê {disco['leitura']:.1f} grava {disco['escrita']:.1f} MB/s"
+                    self.barra(m+50, yy-4, larg * (.16 if ver_espaco else .35), disco["ativo"], tema.AZUL)
+                    texto = f"{atividade}  |  {texto}" if texto else atividade
+                elif livre and livre[1]:
+                    usado = 100 * (1 - livre[0] / livre[1])
+                    self.barra(m+50, yy-4, larg*.35, usado, tema.VERMELHO if usado >= 90 else tema.AZUL)
+                    texto += f" de {livre[1]:.0f} GB"
+                self.txt(m+larg-14, yy, texto, 9 if larg > 600 or not ver_espaco else 8, tema.SUAVE, ancora="e")
         if ver_rede:
             x = W - m - larg
             self.caixa(x, y, larg, 130)

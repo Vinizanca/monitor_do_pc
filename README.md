@@ -13,7 +13,7 @@ conferidos por SHA-256). A instalação pode criar uma tarefa agendada, uma regr
 incluir sua conta no grupo "Usuários de log de desempenho". Para remover, use "Aplicativos instalados" do Windows.
 
 ## Privacidade
-O programa não envia dados a ninguém. Só há conexão com a internet para baixar os componentes escolhidos, quando
+O programa não envia dados a ninguém. O medidor de ping, enquanto marcado, envia um sinal ao servidor 1.1.1.1. Só há conexão com a internet para baixar os componentes escolhidos, quando
 você clica em "Atualizar" (GitHub) e,
 quando você clica em "Consultar no VirusTotal", para abrir o site no navegador.
 
@@ -42,6 +42,7 @@ LibreHardwareMonitor (MPL 2.0) e PawnIO.
 | | temperaturas.py | Temperaturas, usando o LibreHardwareMonitor |
 | | pecas.py | Modelo do processador, memória, placa de vídeo e placa-mãe |
 | | partida.py | Detecta o jogo e calcula o relatório |
+| | rede_disco.py | Ping e espaço livre nos discos |
 | | instalados.py | Programas instalados e componentes do monitor |
 | 3_balao_flutuante | overlay.py | Balão sobre o jogo e tecla de atalho |
 | 4_historico | historico.py | Gravação em CSV e compactação em ZIP |

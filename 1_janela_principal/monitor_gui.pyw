@@ -8,6 +8,7 @@ import fps
 import medidor
 import overlay
 import pecas
+import rede_disco
 import tema
 from alertas import AlertaTemperatura
 from aparencia import JanelaAparencia
@@ -44,6 +45,9 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
         self.vivos = {}  # partes da tela que a animacao atualiza sem redesenhar tudo
         self.erro = ""
         self.alertas_ativos = set()
+        self.extra = None if DEMO else rede_disco.LeitorExtra(
+            lambda: tema.visivel("monitor", "ping") or tema.visivel("balao", "ping"),
+            lambda: tema.visivel("monitor", "espaco"))
         self.iniciar_partidas()
         self.cortes = {}  # textos ja encurtados
         self.ultima = time.time()
@@ -160,7 +164,7 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
     # Junta FPS, temperaturas e uso, preferindo o Libre e usando o Windows como reserva.
     def medidas(self):
         if DEMO:
-            return {"clock_cpu": 4200.0, "watts_cpu": 65.0, "clock_gpu": 2650.0, "watts_gpu": 150.0, "vent_gpu": 1450.0, "alerta": "", "fps": 152.0, "fps_1": 98.0, "fps_media": 149.0, "fps_app": "jogo.exe", "temp_cpu": 68.0, "temp_gpu": 72.0}
+            return {"ping": 23, "espaco": {"C:": (120.0, 465.0), "D:": (610.0, 931.0)}, "clock_cpu": 4200.0, "watts_cpu": 65.0, "clock_gpu": 2650.0, "watts_gpu": 150.0, "vent_gpu": 1450.0, "alerta": "", "fps": 152.0, "fps_1": 98.0, "fps_media": 149.0, "fps_app": "jogo.exe", "temp_cpu": 68.0, "temp_gpu": 72.0}
         atual = self.fps.atual(fps.pid_em_primeiro_plano())
         sensores = self.temp.valores
         m = {"fps_app": atual[0] if atual else "", "fps": atual[1] if atual else None,
@@ -173,6 +177,7 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
             m[k] = do_libre if do_libre is not None else self.windows.get(k)
             m["fonte_" + k] = "Libre" if do_libre is not None else "Windows"
         m["alerta"] = self.alerta_de_temperatura(m)
+        m["ping"], m["espaco"] = self.extra.ping, self.extra.espaco
         return m
 
     # Leva numeros e barras suavemente ate o valor mais recente.
@@ -212,6 +217,8 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
 
     # Encerra coletor, PresentMon e Libre, compacta o historico e fecha a janela.
     def fechar(self):
+        if self.extra:
+            self.extra.fechar()
         self.partidas.encerrar()  # guarda a partida em andamento
         self.balao.fechar()
         auxiliares = [self.fps.proc if self.fps else None]
