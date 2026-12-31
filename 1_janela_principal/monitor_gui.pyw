@@ -21,6 +21,7 @@ from janela_graficos import JanelaGraficos
 from janela_localizar import JanelaLocalizar
 from lista_processos import ListaProcessos
 from relatorio import RelatorioPartida
+from tela import Tela
 
 try:  # nitidez em telas com escala acima de 100%
     ctypes.windll.shcore.SetProcessDpiAwareness(1)
@@ -80,7 +81,7 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
         self.arquivo_aparencia = os.path.join(DADOS, "aparencia.json")
         tema.carregar(self.arquivo_aparencia)
         self.pecas = pecas.Pecas()
-        self.tela = tk.Canvas(raiz, highlightthickness=0)
+        self.tela = Tela(raiz, highlightthickness=0)
         self.tela.pack(fill="both", expand=True)
         self.tela.bind("<Configure>", lambda e: self.desenhar())
         self.areas = []  # linhas clicaveis das listas: (x1, y1, x2, y2, programa)

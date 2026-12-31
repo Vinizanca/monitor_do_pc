@@ -54,6 +54,9 @@ def copiar_python(origem, destino):
     for parte in DISPENSAVEIS:
         for alvo in glob.glob(os.path.join(glob.escape(destino), parte)):
             shutil.rmtree(alvo) if os.path.isdir(alvo) else os.remove(alvo)
+    # caches do Python: ele os recria sozinho (so dos modulos usados) na primeira abertura
+    for pasta in glob.glob(os.path.join(glob.escape(destino), "**", "__pycache__"), recursive=True):
+        shutil.rmtree(pasta)
     for padrao in ("**/*.pdb", "**/*.lib", "**/_test*.pyd"):
         for arquivo in glob.glob(os.path.join(destino, padrao), recursive=True):
             os.remove(arquivo)

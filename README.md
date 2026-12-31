@@ -30,6 +30,7 @@ LibreHardwareMonitor (MPL 2.0) e PawnIO.
 |---|---|---|
 | 1_janela_principal | monitor_gui.pyw | Ponto de partida: abre a janela e coordena tudo |
 | | desenho.py | Desenha cartões, barras, gráficos e listas |
+| | tela.py | Reaproveita o desenho anterior e altera só o que mudou |
 | | tema.py | Cores e classificação (Tranquilo, Alto, Muito alto) |
 | | configuracao.py | Pastas do programa, histórico e dados |
 | | lista_processos.py | Listas com todos os programas, rolagem e setas |

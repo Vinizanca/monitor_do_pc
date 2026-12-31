@@ -85,10 +85,17 @@ class Desenho:
             return tema.AZUL, "Coletando as primeiras leituras..."
         return tema.VERDE, "Nenhum uso muito alto e contínuo de CPU, RAM ou GPU nas últimas leituras."
 
-    # Redesenha a tela inteira.
+    # Redesenha a tela, mudando no Tk apenas o que ficou diferente.
     def desenhar(self):
+        self.tela.comecar()
+        try:
+            self.desenhar_tudo()
+        finally:
+            self.tela.terminar()
+
+    # Descreve a tela inteira.
+    def desenhar_tudo(self):
         c = self.tela
-        c.delete("all")
         self.areas, self.acoes, self.quadros = [], [], {}
         self.vivos = {}
         W, H = max(c.winfo_width(), 860), max(c.winfo_height(), 780)
