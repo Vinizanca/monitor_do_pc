@@ -2,7 +2,7 @@
 # TERMOS DE USO E AVISO DE PRIVACIDADE (LGPD) mostrados pelo instalador.
 # ======================================================================
 """Termos de Uso e Aviso de Privacidade do Monitor do PC."""
-VERSAO = "1.4"
+VERSAO = "1.5"
 DATA = "dezembro de 2026"
 
 
@@ -27,10 +27,10 @@ Não coletamos nome, CPF, e-mail, localização, conteúdo de arquivos, senhas, 
 
 4. ONDE OS DADOS FICAM E PARA ONDE VÃO
 Todos os dados ficam somente no seu computador. O Responsável não recebe, não acessa e não vende nenhum dado seu. O Programa não tem telemetria, publicidade nem rastreamento, e não envia o histórico a ninguém. A leitura dos sensores usa um servidor local restrito ao próprio computador (127.0.0.1, porta 8085).
-Há apenas as seguintes comunicações, sempre por ação sua:
+Há apenas as seguintes comunicações, todas sob o seu controle:
  - Durante a instalação, os componentes marcados (LibreHardwareMonitor e PawnIO) são baixados das páginas oficiais dos autores no GitHub. O GitHub trata seu endereço IP conforme a própria política de privacidade.
  - Enquanto o medidor de ping estiver marcado em "O que mostrar", o Programa envia um sinal (ping) ao servidor público 1.1.1.1, da Cloudflare, a cada 2 segundos. Desmarque o item para desligar.
- - Se você clicar em "Atualizar", o Programa consulta e baixa a versão nova no GitHub. Ela só é instalada se você confirmar.
+ - Ao abrir, o Programa consulta o GitHub e baixa a versão nova, se houver, para avisar você. Também faz isso quando você clica em "Atualizar". Ela só é instalada se você confirmar. Para desligar o aviso, desmarque a opção em Configurações, em "O que mostrar". O GitHub recebe seu endereço IP.
  - Se você clicar em "Consultar no VirusTotal", seu navegador abre o site do VirusTotal com o código SHA-256 do arquivo. O arquivo não é enviado, mas o VirusTotal recebe o código e seu endereço IP, conforme a política dele.
 
 5. FINALIDADE E BASE LEGAL (LGPD, Lei nº 13.709/2018)

@@ -99,6 +99,7 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
         self.criar_botoes_topo()
         self.verificar()
         self.animar()
+        raiz.after(3000, self.avisar_atualizacao)
 
     # ---------- coleta ----------
     # Diz ao coletor se precisa medir a GPU (so quando o Libre nao informa).

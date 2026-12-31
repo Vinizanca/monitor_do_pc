@@ -1,12 +1,13 @@
 # ======================================================================
-# BOTAO "ATUALIZAR": baixa a versao nova do GitHub, confere e instala, somente quando a pessoa pede.
+# ATUALIZACAO: avisa quando ha versao nova no GitHub; so instala se a pessoa confirmar.
 # Troca apenas os arquivos do programa. Nao usa administrador e nao roda sozinho.
 # ======================================================================
 """Atualizacao do monitor a partir do repositorio no GitHub."""
 import io, json, os, queue, re, shutil, subprocess, sys, tempfile, threading, zipfile
 from tkinter import messagebox
 
-from configuracao import AQUI
+import tema
+from configuracao import AQUI, DEMO, EMPACOTADO
 
 REPOSITORIO = "Vinizanca/monitor_do_pc"
 SEM_JANELA = 0x08000000 if os.name == "nt" else 0
@@ -91,6 +92,8 @@ def instalar(novos, pasta):
 
 # Parte do Monitor com o botao de atualizar.
 class Atualizacao:
+    consultou_atualizacao = False
+
     # Executa uma tarefa demorada sem travar a janela e entrega o resultado depois.
     def em_segundo_plano(self, tarefa, depois):
         saida = queue.Queue()
@@ -115,26 +118,57 @@ class Atualizacao:
         threading.Thread(target=rodar, daemon=True).start()
         esperar()
 
-    # Clique no botao: procura, pergunta e so instala se a pessoa confirmar.
-    def procurar_atualizacao(self):
-        self.botao_atualizar.configure(text="Procurando...", state="disabled")
+    # Ao abrir: confere em silencio e mostra um aviso se houver versao nova.
+    def avisar_atualizacao(self):
+        if DEMO or not EMPACOTADO or not tema.opcoes["avisar_atualizacao"]:
+            return
+        saida = queue.Queue()
 
-        def achou(resultado):
-            novidade, novos = resultado
-            self.botao_atualizar.configure(text="Atualizar", state="normal")
-            mudou = diferentes(novos, AQUI)
-            if not mudou:
-                messagebox.showinfo("Atualizar", "Você já está na versão mais recente.", parent=self.raiz)
+        def rodar():
+            try:
+                novidade, novos = procurar()
+                saida.put((novidade, novos) if diferentes(novos, AQUI) else None)
+            except Exception:  # sem internet ou GitHub fora do ar: nao incomoda ninguem
+                saida.put(None)
+
+        def esperar():
+            if saida.empty():
+                self.raiz.after(500, esperar)
                 return
-            if not messagebox.askyesno("Atualizar", f"Há uma versão nova:\n\n{novidade}\n\n"
-                                       f"Arquivos que mudam: {len(mudou)}. Instalar agora?", parent=self.raiz):
-                return
-            self.botao_atualizar.configure(text="Instalando...", state="disabled")
-            self.em_segundo_plano(lambda: instalar(novos, AQUI), terminou)
+            achado = saida.get()
+            # se a pessoa ja clicou em "Atualizar", o proprio botao cuida do resto
+            if achado and not self.consultou_atualizacao:
+                self.botao_atualizar.configure(text="Atualização disponível")
+                self.oferecer_atualizacao(*achado)
+
+        threading.Thread(target=rodar, daemon=True).start()
+        esperar()
+
+    # Pergunta e so instala se a pessoa confirmar.
+    def oferecer_atualizacao(self, novidade, novos):
+        if not messagebox.askyesno("Atualização disponível", f"Há uma versão nova do Monitor do PC:\n\n{novidade}\n\n"
+                                   "Deseja atualizar agora?", parent=self.raiz):
+            return
 
         def terminou(_):
             self.botao_atualizar.configure(text="Reabra o monitor")
             messagebox.showinfo("Atualizar", "Atualizado. Feche e abra o monitor para usar a versão nova.",
                                 parent=self.raiz)
+
+        self.botao_atualizar.configure(text="Instalando...", state="disabled")
+        self.em_segundo_plano(lambda: instalar(novos, AQUI), terminou)
+
+    # Clique no botao: procura e, se houver novidade, oferece a instalacao.
+    def procurar_atualizacao(self):
+        self.consultou_atualizacao = True
+        self.botao_atualizar.configure(text="Procurando...", state="disabled")
+
+        def achou(resultado):
+            novidade, novos = resultado
+            self.botao_atualizar.configure(text="Atualizar", state="normal")
+            if diferentes(novos, AQUI):
+                self.oferecer_atualizacao(novidade, novos)
+            else:
+                messagebox.showinfo("Atualizar", "Você já está na versão mais recente.", parent=self.raiz)
 
         self.em_segundo_plano(procurar, achou)

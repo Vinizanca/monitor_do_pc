@@ -13,8 +13,8 @@ conferidos por SHA-256). A instalação pode criar uma tarefa agendada, uma regr
 incluir sua conta no grupo "Usuários de log de desempenho". Para remover, use "Aplicativos instalados" do Windows.
 
 ## Privacidade
-O programa não envia dados a ninguém. O medidor de ping, enquanto marcado, envia um sinal ao servidor 1.1.1.1. Só há conexão com a internet para baixar os componentes escolhidos, quando
-você clica em "Atualizar" (GitHub) e,
+O programa não envia dados a ninguém. O medidor de ping, enquanto marcado, envia um sinal ao servidor 1.1.1.1. Só há conexão com a internet para baixar os componentes escolhidos, ao abrir
+o programa para verificar se há versão nova (GitHub; pode ser desligado nas Configurações), quando você clica em "Atualizar" e
 quando você clica em "Consultar no VirusTotal", para abrir o site no navegador.
 
 ## Gerar o .exe
