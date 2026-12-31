@@ -50,6 +50,7 @@ LibreHardwareMonitor (MPL 2.0) e PawnIO.
 | 4_historico | historico.py | Gravação em CSV e compactação em ZIP |
 | | graficos.py | Lê o histórico para os gráficos |
 | 5_localizar_arquivos | localizar.py | Caminho, assinatura digital e SHA-256 |
+| | limpeza.py, janela_limpeza.py | Apaga temporários e desativa programas que iniciam com o Windows |
 | | janela_localizar.py | Janela "Onde está" |
 | 6_instalador | instalador.pyw | Telas do instalador e do desinstalador |
 | | motor.py | O que é instalado e removido no Windows |

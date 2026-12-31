@@ -39,7 +39,8 @@ class JanelaAparencia:
              ("balao", "◳  Balão", "area_balao"),
              ("alertas", "⚠  Alertas", "area_alertas"),
              ("partidas", "★  Partidas", "area_partidas"),
-             ("historico", "∿  Histórico", "area_historico"), ("instalado", "☰  Instalado no PC", "area_instalado"))
+             ("historico", "∿  Histórico", "area_historico"), ("limpeza", "♻  Limpeza", "area_limpeza"),
+             ("instalado", "☰  Instalado no PC", "area_instalado"))
 
     # Cria os botoes do topo da janela principal.
     def criar_botoes_topo(self):
@@ -238,6 +239,11 @@ class JanelaAparencia:
         self.texto_config(pagina, "Use os botões no rodapé do monitor para mostrar o balão,\n"
                           "escolher a tecla de atalho e o canto da tela.", "suave", 9).pack(fill="x", pady=8)
         self.botao_leve(pagina, "Mostrar ou ocultar o balão", lambda: self.balao.alternar()).pack(anchor="w")
+
+    # importado so aqui: enquanto a area nao e aberta, a limpeza nao ocupa memoria
+    def area_limpeza(self, pagina):
+        import janela_limpeza
+        janela_limpeza.montar(self, pagina)
 
     def area_instalado(self, pagina):
         abas = self.pintar(tk.Frame(pagina), bg="fundo")

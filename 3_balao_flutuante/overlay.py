@@ -258,7 +258,8 @@ class Balao:
             self.desenhar()
             if self.hwnd:  # mantem por cima sem ativar a janela
                 ctypes.windll.user32.SetWindowPos(self.hwnd, ctypes.c_void_p(-1), 0, 0, 0, 0, 0x0013)
-        self.raiz.after(100, self.atualizar, contador + 1)
+        # escondido, basta olhar a tecla 4 vezes por segundo
+        self.raiz.after(100 if self.visivel else 250, self.atualizar, contador + 1)
 
     # Libera a tecla ao sair.
     def fechar(self):

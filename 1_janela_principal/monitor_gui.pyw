@@ -158,6 +158,7 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
         minimizado = self.minimizado()
         if self.coletor:  # sem janela nem balao visiveis, mede com menos frequencia
             self.coletor.economia = minimizado and not self.balao.visivel
+            self.coletor.listas = not minimizado and tema.visivel("monitor", "processos")
         # minimizado nao desenha; ao voltar, redesenha na hora
         if not minimizado and (mudou or self.estava_minimizado):
             self.desenhar()

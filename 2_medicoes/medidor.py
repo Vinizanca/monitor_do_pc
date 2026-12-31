@@ -61,7 +61,7 @@ def lista_de_processos(buffer):
 
 
 # Soma o uso por programa e calcula o consumo do proprio medidor.
-def resumir_processos(itens, anteriores, segundos, nucleos, meu_pid):
+def resumir_processos(itens, anteriores, segundos, nucleos, meu_pid, detalhado=True):
     """Soma os processos por programa e calcula o consumo do proprio medidor."""
     cpu, ram, atuais = collections.Counter(), collections.Counter(), {}
     uso = {}
@@ -73,9 +73,10 @@ def resumir_processos(itens, anteriores, segundos, nucleos, meu_pid):
         pct = 100 * gasto / (segundos * 1e7 * nucleos) if segundos > 0 else 0
         uso[pid] = (pai, nome, pct, memoria)
         cpu[nome] += pct
-        ram[nome] += memoria / MB
-        partes_cpu[nome].append((pid, pct))
-        partes_ram[nome].append((pid, memoria / MB))
+        if detalhado:
+            ram[nome] += memoria / MB
+            partes_cpu[nome].append((pid, pct))
+            partes_ram[nome].append((pid, memoria / MB))
     # medidor = este processo, o iniciador do .exe (mesmo nome), os filhos e o Libre
     meus = {meu_pid}
     if meu_pid in uso:
@@ -91,6 +92,9 @@ def resumir_processos(itens, anteriores, segundos, nucleos, meu_pid):
         ordem = sorted(soma.items(), key=lambda x: (-round(x[1], 1), x[0].lower()))
         return [{"nome": n, "valor": v, "itens": sorted(partes[n], key=lambda x: -x[1])} for n, v in ordem]
 
+    if not detalhado:  # ninguem vendo as listas: bastam os maiores, para o historico e o relatorio
+        maiores = sorted(cpu.items(), key=lambda x: (-round(x[1], 1), x[0].lower()))[:3]
+        return [{"nome": n, "valor": v, "itens": []} for n, v in maiores], [], proprio, atuais
     return todos(cpu, partes_cpu), todos(ram, partes_ram), proprio, atuais
 
 
@@ -192,6 +196,7 @@ class Coletor(threading.Thread):
         super().__init__(daemon=True)
         self.entregar, self.precisa_gpu = entregar, precisa_gpu
         self.economia = False
+        self.listas = True  # False quando as listas de programas nao estao na tela
         self.parada = threading.Event()
         self.nucleos = os.cpu_count() or 1
         self.buffer = None
@@ -223,6 +228,7 @@ class Coletor(threading.Thread):
         self.buffer = ctypes.create_string_buffer(512 * 1024)
         anteriores, momento_proc, proximo_proc = {}, 0.0, 0.0
         top_cpu, top_ram, proprio = [], [], None
+        detalhado = True  # como as listas foram montadas na ultima vez
         antes = tempos_do_sistema()
         self.parada.wait(0.5)
         while not self.parada.is_set():
@@ -257,17 +263,21 @@ class Coletor(threading.Thread):
                     usados = video.valores("vram")
                     vram = max(usados.values()) / GB if usados else None
 
-            if inicio >= proximo_proc:  # lista de programas a cada 3 s
+            # lista de programas a cada 3 s, ou na hora em que as listas voltam para a tela
+            voltou = self.listas and not detalhado and inicio - momento_proc >= 1  # evita amostra curta demais
+            if inicio >= proximo_proc or voltou:
                 try:
                     itens, self.buffer = lista_de_processos(self.buffer)
                     segundos = inicio - momento_proc
+                    detalhado = self.listas
                     tc, tr, meu, anteriores_novos = resumir_processos(
-                        itens, anteriores, segundos, self.nucleos, os.getpid())
+                        itens, anteriores, segundos, self.nucleos, os.getpid(), detalhado)
                     if anteriores:  # a primeira medicao ainda nao tem comparacao
                         top_cpu, proprio = tc, meu
                     top_ram, anteriores, momento_proc = tr, anteriores_novos, inicio
                     proximo_proc = inicio + (2.9 if top_cpu else 0.9)
                 except OSError:
+                    detalhado = self.listas  # evita repetir a tentativa a cada segundo
                     proximo_proc = inicio + 5
 
             self.entregar({"cpu": cpu, "ram": ram, "ram_texto": ram_texto, "gpu": gpu, "vram": vram,
@@ -276,7 +286,7 @@ class Coletor(threading.Thread):
             # espera em passos curtos, para voltar rapido ao abrir a janela ou o balao
             while not self.parada.is_set():
                 falta = (3.0 if self.economia else 1.0) - (time.monotonic() - inicio)
-                if falta <= 0:
+                if falta <= 0 or (self.listas and not detalhado and time.monotonic() - momento_proc >= 1):
                     break
                 self.parada.wait(min(falta, 0.25))
         for c in (gerais, video):

@@ -2,7 +2,7 @@
 # TERMOS DE USO E AVISO DE PRIVACIDADE (LGPD) mostrados pelo instalador.
 # ======================================================================
 """Termos de Uso e Aviso de Privacidade do Monitor do PC."""
-VERSAO = "1.5"
+VERSAO = "1.6"
 DATA = "dezembro de 2026"
 
 
@@ -40,6 +40,7 @@ Os dados são usados apenas para exibir e registrar o desempenho do seu computad
 Você pode, a qualquer momento (art. 18 da LGPD): confirmar e acessar seus dados, corrigi-los, pedir sua anonimização, bloqueio ou eliminação, e revogar o consentimento. Como os dados ficam no seu computador, você exerce esses direitos diretamente: o histórico é o arquivo historico.zip, na pasta de instalação; na desinstalação você pode escolher apagá-lo, junto com as configurações. Revogar o consentimento é desinstalar o Programa. Para qualquer dúvida, escreva para {contato}. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (www.gov.br/anpd).
 
 7. O QUE SERÁ INSTALADO E ALTERADO NO SEU COMPUTADOR
+A área Limpeza, em Configurações, só age quando você pede: apaga, depois da sua confirmação, arquivos temporários, registros de erro, cache de sombreadores e o conteúdo da Lixeira que você marcar (não há como desfazer), e pode desativar ou reativar programas que iniciam com o Windows.
 Os componentes aparecem na próxima tela, com a explicação de cada um e a escolha do que instalar. Alguns exigem permissão de administrador, que o Windows pedirá na hora: um driver de acesso ao hardware (PawnIO), uma tarefa agendada que abre o leitor de temperaturas com privilégios elevados, a inclusão da sua conta no grupo "Usuários de log de desempenho" e uma regra de firewall. Instale somente o que entender e desejar. Tudo pode ser removido pelo desinstalador, em "Aplicativos instalados" do Windows.
 
 8. USO ADEQUADO
