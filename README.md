@@ -34,6 +34,7 @@ LibreHardwareMonitor (MPL 2.0) e PawnIO.
 | | configuracao.py | Pastas do programa, histórico e dados |
 | | lista_processos.py | Listas com todos os programas, rolagem e setas |
 | | atualizar.py | Botão "Atualizar": baixa a versão nova do GitHub quando você pede |
+| | janela_graficos.py | Gráficos do histórico |
 | | relatorio.py | Janela do resumo da partida |
 | | alertas.py | Alerta de temperatura |
 | | aparencia.py | Janela "Configurações", com as áreas do menu lateral |
@@ -46,6 +47,7 @@ LibreHardwareMonitor (MPL 2.0) e PawnIO.
 | | instalados.py | Programas instalados e componentes do monitor |
 | 3_balao_flutuante | overlay.py | Balão sobre o jogo e tecla de atalho |
 | 4_historico | historico.py | Gravação em CSV e compactação em ZIP |
+| | graficos.py | Lê o histórico para os gráficos |
 | 5_localizar_arquivos | localizar.py | Caminho, assinatura digital e SHA-256 |
 | | janela_localizar.py | Janela "Onde está" |
 | 6_instalador | instalador.pyw | Telas do instalador e do desinstalador |

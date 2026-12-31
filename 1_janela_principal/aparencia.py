@@ -38,7 +38,8 @@ class JanelaAparencia:
     AREAS = (("aparencia", "◐  Aparência", "area_aparencia"), ("mostrar", "▦  O que mostrar", "area_mostrar"),
              ("balao", "◳  Balão", "area_balao"),
              ("alertas", "⚠  Alertas", "area_alertas"),
-             ("partidas", "★  Partidas", "area_partidas"), ("instalado", "☰  Instalado no PC", "area_instalado"))
+             ("partidas", "★  Partidas", "area_partidas"),
+             ("historico", "∿  Histórico", "area_historico"), ("instalado", "☰  Instalado no PC", "area_instalado"))
 
     # Cria os botoes do topo da janela principal.
     def criar_botoes_topo(self):

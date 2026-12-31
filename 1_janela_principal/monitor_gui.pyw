@@ -17,6 +17,7 @@ import temperaturas
 from configuracao import DADOS, DEMO, PASTA, PORTATIL, RECURSOS
 from desenho import Desenho
 from historico import GravacaoHistorico, compactar_historico, juntar_historicos
+from janela_graficos import JanelaGraficos
 from janela_localizar import JanelaLocalizar
 from lista_processos import ListaProcessos
 from relatorio import RelatorioPartida
@@ -28,7 +29,7 @@ except (AttributeError, OSError):
 
 
 # A janela principal. Herda o desenho, a janela "Onde esta" e a gravacao do historico.
-class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaTemperatura, RelatorioPartida, Atualizacao, GravacaoHistorico):
+class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaTemperatura, RelatorioPartida, JanelaGraficos, Atualizacao, GravacaoHistorico):
     # Prepara historico, leitores de FPS/temperatura, janela, coletor e balao.
     def __init__(self, raiz):
         self.raiz = raiz
