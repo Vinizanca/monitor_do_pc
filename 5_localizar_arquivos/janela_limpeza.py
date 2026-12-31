@@ -184,6 +184,10 @@ def _sistema(app, quadro):
           "Usa o comando DISM da Microsoft. Pede administrador, demora alguns minutos e mostra o andamento.",
           "Limpar com o DISM", lambda: executar(limpeza.limpar_componentes,
                                                 "Executar a limpeza de componentes do Windows agora?"))
+    bloco("Limpeza profunda",
+          "Apaga os downloads do Windows Update e o cache de Otimização de Entrega. Pede administrador, mostra o "
+          "tamanho e só apaga se você confirmar. O Windows baixa de novo o que ainda precisar.",
+          "Abrir limpeza profunda", lambda: executar(limpeza.limpeza_profunda))
     app.texto_config(quadro, "O monitor não apaga à mão Prefetch, cache de fontes, DriverStore nem os logs de "
                      "instalação: o Windows usa ou gerencia essas pastas.", "suave", 9, wraplength=520).pack(fill="x")
 

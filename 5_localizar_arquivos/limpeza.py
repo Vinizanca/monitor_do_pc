@@ -240,10 +240,58 @@ def abrir_limpeza_de_disco():
 # reduz a pasta WinSxS com o DISM; o Windows pede a permissao de administrador
 def limpar_componentes():
     comando = f'/k ""{_sistema("Dism.exe")}" /online /cleanup-image /startcomponentcleanup"'
+    _como_administrador(_sistema("cmd.exe"), comando)
+
+
+# abre um programa do Windows pedindo a permissao de administrador
+def _como_administrador(programa, argumentos):
     abrir = ctypes.windll.shell32.ShellExecuteW
     abrir.restype = ctypes.c_void_p
-    if (abrir(None, "runas", _sistema("cmd.exe"), comando, None, 1) or 0) <= 32:
+    if (abrir(None, "runas", programa, argumentos, None, 1) or 0) <= 32:
         raise OSError("A permissão de administrador não foi concedida.")
+
+
+# Roda no PowerShell como administrador. Mostra o tamanho e so apaga se a pessoa responder S.
+# Sem aspas duplas, porque vai inteiro na linha de comando (nenhum arquivo que outro programa possa trocar).
+LIMPEZA_PROFUNDA = r'''
+$ErrorActionPreference = 'Stop'
+function Tamanho($p) {
+  $s = (Get-ChildItem -LiteralPath $p -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+  '{0:N0} MB' -f ($s / 1MB)
+}
+try {
+  $baixados = Join-Path $env:SystemRoot 'SoftwareDistribution\Download'
+  $entrega = Join-Path $env:SystemRoot 'ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache'
+  $pendente = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'
+  if ($pendente | Where-Object { Test-Path $_ }) { throw 'Há uma atualização esperando o PC reiniciar. Reinicie e tente de novo.' }
+  Write-Host ('Downloads do Windows Update: ' + (Tamanho $baixados))
+  Write-Host ('Cache de Otimização de Entrega: ' + (Tamanho $entrega))
+  if ((Read-Host 'Apagar? Digite S para confirmar') -ne 'S') { throw 'Cancelado. Nada foi apagado.' }
+  $ligados = @(Get-Service wuauserv, bits | Where-Object { $_.Status -eq 'Running' })
+  try {
+    Stop-Service wuauserv, bits -Force
+    if (Get-Service wuauserv, bits | Where-Object { $_.Status -ne 'Stopped' }) { throw 'O Windows Update está em uso. Tente mais tarde.' }
+    Get-ChildItem -LiteralPath $baixados -Force | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Host ('Downloads do Windows Update, depois: ' + (Tamanho $baixados))
+  } finally {
+    $ligados | Start-Service -ErrorAction SilentlyContinue
+  }
+  try {
+    Delete-DeliveryOptimizationCache -Force
+    Write-Host 'Cache de Otimização de Entrega apagado.'
+  } catch {
+    Write-Host ('Otimização de Entrega não foi apagada: ' + $_.Exception.Message)
+  }
+} catch {
+  Write-Host $_.Exception.Message
+}
+Read-Host 'Pressione Enter para fechar'
+'''
+
+
+def limpeza_profunda():
+    _como_administrador(_sistema(r"WindowsPowerShell\v1.0\powershell.exe"),
+                        f'-NoProfile -Command "{LIMPEZA_PROFUNDA.strip()}"')
 
 
 # ---------- programas que iniciam com o Windows ----------
