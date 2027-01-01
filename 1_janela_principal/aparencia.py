@@ -274,7 +274,7 @@ class JanelaAparencia:
         for n, (nome, cores) in enumerate(tema.TEMAS.items()):
             b = tk.Button(temas, relief="flat", cursor="hand2", width=14, bg=cores["cartao"], fg=cores["titulo"],
                           activebackground=cores["fundo"], activeforeground=cores["texto"],
-                          command=lambda x=nome: (tema.escolher(x), self.atualizar_aparencia()))
+                          command=lambda x=nome: self.escolher_tema(x))
             b.grid(row=n // 3, column=n % 3, padx=(0, 6), pady=(0, 6))
             self.ao_pintar.append(lambda b=b, x=nome: b.configure(
                 text=("● " if x == tema.tema_atual else "") + nomes.get(x, x), font=(tema.FONTE, 9)))

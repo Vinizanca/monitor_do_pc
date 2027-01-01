@@ -91,6 +91,7 @@ class TestPainel(unittest.TestCase):
                 for pagina in ("monitor","graficos","processos","historico","aparencia","config"):
                     self.p.ir_pagina(pagina)
                     self.assertGreater(len(self.p.tela.itens),40)
+                    self.assertNotIn("Temas:",self.textos())
                     # Todas as geometrias principais permanecem dentro do Canvas.
                     for t,p,_ in self.p.tela.itens:
                         pts=p[0] if len(p)==1 and isinstance(p[0],list) else p
@@ -125,21 +126,24 @@ class TestPainel(unittest.TestCase):
         self.assertIn("Iniciando a coleta de dados…",self.textos())
     def test_cliques_temas_e_listas(self):
         self.p.desenhar()
-        self.p.acao_em(100,180)()
+        self.p.acao_em(*self.p.ponto(100,180))()
         self.assertEqual(self.p.pagina,"graficos")
-        self.p.acao_em(100,240)()
+        self.p.acao_em(*self.p.ponto(100,240))()
         self.assertEqual(self.p.pagina,"processos")
-        self.p.acao_em(100,300)()
+        self.p.acao_em(*self.p.ponto(100,300))()
         self.assertEqual(self.p.config_aberta,"historico")
         self.assertEqual(self.p.pagina,"historico")
-        self.p.acao_em(100,360)()
+        self.p.acao_em(*self.p.ponto(100,360))()
         self.assertEqual(self.p.pagina,"aparencia")
-        self.p.acao_em(100,420)()
+        self.p.acao_em(*self.p.ponto(100,420))()
         self.assertEqual(self.p.pagina,"config")
         self.assertEqual(self.p.config_aberta,"mostrar")
-        self.p.acao_em(550,880)()
+        # A faixa inferior foi removida; nenhum seletor duplicado nem clique residual.
+        self.assertNotIn("Temas:",self.textos())
+        self.assertIsNone(self.p.acao_em(*self.p.ponto(550,850)))
+        self.p.escolher_tema("Claro")
         self.assertEqual(tema.tema_atual,"Claro")
-        self.p.acao_em(100,115)()
+        self.p.acao_em(*self.p.ponto(100,115))()
         self.assertEqual(self.p.pagina,"monitor")
         self.p.rolar(types.SimpleNamespace(num=5,delta=0,x=1200,y=540))
         self.assertEqual(self.p.rolagem["resumo"],3)

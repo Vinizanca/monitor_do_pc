@@ -54,7 +54,7 @@ def disco_principal(d):
 
 
 class Desenho:
-    # A tela tem uma malha de referência de 1672 × 941. A fonte usa a
+    # A tela tem uma malha de referência de 1672 × 860 (sem o rodapé de temas). A fonte usa a
     # menor escala para não colidir com outros elementos em janelas estreitas.
     def ponto(self, x, y):
         return x * self.sx, y * self.sy
@@ -275,7 +275,7 @@ class Desenho:
     def desenhar_tudo(self):
         self.areas,self.acoes,self.quadros,self.vivos=[],[],{},{}
         self.sx=max(1,self.tela.winfo_width())/1672
-        self.sy=max(1,self.tela.winfo_height())/941
+        self.sy=max(1,self.tela.winfo_height())/860
         self.sf=min(self.sx,self.sy)
         # Evita desenhar em uma janela que ainda não recebeu seu tamanho.
         if self.sf<.3:
@@ -283,7 +283,6 @@ class Desenho:
         d=self.dados or {}
         self.cabecalho(d)
         self.navegacao()
-        self.temas()
         if self.pagina in ("historico", "aparencia", "config"):
             titulo, subtitulo = {
                 "historico": ("Histórico", "Consulte as medições registradas ao longo do tempo."),
@@ -324,7 +323,7 @@ class Desenho:
         # O botão Atualizar permanece um botão Tk nativo à direita.
 
     def navegacao(self):
-        self.caixa(0,73,223,786,tema.CARTAO,tema.CARTAO,r=14)
+        self.caixa(0,73,223,767,tema.CARTAO,tema.CARTAO,r=14)
         itens=(("monitor","Monitor","home",lambda:self.ir_pagina("monitor")),
                ("graficos","Gráficos","graficos",lambda:self.ir_pagina("graficos")),
                ("processos","Processos","lista",lambda:self.ir_pagina("processos")),
@@ -347,26 +346,6 @@ class Desenho:
         self.txt(111,788,"Monitor do PC",17,tema.TITULO,True,"center")
         self.txt(111,812,"Seu sistema sempre",12,tema.SUAVE,ancora="center")
         self.txt(111,828,"sob controle",12,tema.SUAVE,ancora="center")
-
-    def temas(self):
-        self.linha(241,845,1651,845,cor=tema.TRILHO)
-        self.icone("paleta",245,864,28,tema.SUAVE)
-        self.txt(283,879,"Temas:",15,tema.TEXTO)
-        for i,(nome,cores) in enumerate(tema.TEMAS.items()):
-            x=364+i*171
-            ativo=tema.tema_atual==nome
-            fundo=cores["fundo"]
-            self.caixa(x,860,144,40,fundo,tema.AZUL if ativo else tema.SUAVE,r=8,largura=2.5 if ativo else 1.3)
-            if nome in ("Oceano","Roxo"):
-                inicio,fim=("#07a7bd","#043c7d") if nome=="Oceano" else ("#4825ab","#300673")
-                for j in range(16):
-                    self.ret(x+7+j*8.1,864,8.3,32,misturar(inicio,fim,j/15))
-            elif nome=="Gamer":
-                for j,cor in enumerate((cores["cpu"],cores["azul"],cores["gpu"])):
-                    a=x+8+j*39
-                    self.poligono([a,896,a+13,896,a+47,864,a+34,864],cor)
-            self.txt(x+72,919,nome,14,tema.TEXTO,ativo,"center")
-            self.acao(x,854,144,77,lambda n=nome:self.escolher_tema(n))
 
     def boas_vindas(self,titulo,sub):
         # A faixa angular usa tons derivados do tema, como no mockup.
