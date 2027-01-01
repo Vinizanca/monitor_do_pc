@@ -129,6 +129,14 @@ class App:
         self.aceito = tk.BooleanVar(value=False)
         self.ciencia = tk.BooleanVar(value=False)
 
+        self.adicionar_gamer = tk.BooleanVar(value=False)
+        if self.atualizando and not motor.modo_gamer.dono_local():
+            tk.Checkbutton(self.corpo, variable=self.adicionar_gamer, bg=FUNDO, fg=TEXTO,
+                           selectcolor=CARTAO, activebackground=FUNDO, activeforeground=TEXTO,
+                           font=(FONTE, 10), wraplength=690, justify="left", anchor="w",
+                           text="Adicionar Modo Gamer (administrador). Cria tarefa do sistema para limitar "
+                                "downloads de fundo da Otimização de Entrega a 10% durante jogos, mesmo com o monitor fechado.").pack(fill="x")
+
         rotulo_proximo = "Atualizar" if self.atualizando else "Avançar"
         acao_proxima = self.iniciar_atualizacao if self.atualizando else self.pagina_componentes
 
@@ -270,7 +278,8 @@ class App:
         if not motor.termos.pode_avancar(aceite, ciencia):
             return
         self.pagina_andamento("Atualizando...")
-        self.executar(lambda av, pa: motor.atualizar_instalacao(aceite, ciencia, av, pa),
+        gamer = self.adicionar_gamer.get()
+        self.executar(lambda av, pa: motor.atualizar_instalacao(aceite, ciencia, av, pa, adicionar_gamer=gamer),
                       lambda r: self.pagina_final(r, {}))
 
     # Mostra o resultado.
@@ -315,7 +324,7 @@ class App:
         self.limpar()
         info = motor.ler_registro_instalado()
         self.rotulo(self.corpo, "Desinstalar o Monitor do PC", 15, negrito=True).pack(fill="x")
-        self.rotulo(self.corpo, "Serão removidos o programa, o atalho, a tarefa agendada, a regra de firewall e a "
+        self.rotulo(self.corpo, "Serão removidos o programa, o atalho, as tarefas criadas pelo instalador, a regra de firewall e a "
                                 "cópia do Libre em Program Files (o Windows pedirá permissão se necessário).", 10, SUAVE,
                     wraplength=720).pack(fill="x", pady=(2, 12))
         self.apagar = tk.BooleanVar(value=False)
@@ -342,7 +351,7 @@ class App:
         self.limpar()
         self.botao_cancelar.pack_forget()
         avisos = [r["erro"]] if r.get("erro") else r.get("avisos", [])
-        self.rotulo(self.corpo, "Desinstalação concluída" if not avisos else "Concluída com avisos", 15,
+        self.rotulo(self.corpo, "Desinstalação interrompida" if r.get("erro") else "Desinstalação concluída" if not avisos else "Concluída com avisos", 15,
                     VERDE if not avisos else AMARELO, True).pack(fill="x")
         quadro, caixa = self.caixa_texto(self.corpo)
         quadro.pack(fill="both", expand=True, pady=(10, 0))
