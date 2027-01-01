@@ -8,6 +8,7 @@ Esta pasta reúne os documentos de auditoria e acompanhamento técnico do projet
 2. [Relatório técnico inicial](RELATORIO_TECNICO_INICIAL.md) — auditoria estática geral do projeto.
 3. [Revisão do atualizador e instalador](REVISAO_ATUALIZADOR_INSTALADOR.md) — achados adicionais e testes propostos.
 4. [Relatório geral consolidado](RELATORIO_GERAL_CONSOLIDADO.md) — visão unificada do trabalho, achados, estado e próximos passos.
+5. [Rede, Modo Gamer e integração com o Monitor do PC](RELATORIO_REDE_MODO_GAMER_2027-01-01.md) — diagnóstico, testes e alterações locais de 01/01/2027.
 
 ## Convenções
 
