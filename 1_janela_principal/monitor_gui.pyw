@@ -36,6 +36,10 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
         self.raiz = raiz
         self.fila = queue.Queue()
         self.hist = {k: collections.deque(maxlen=90) for k in ("cpu", "ram", "gpu")}
+        self.hist_fps = collections.deque(maxlen=90)
+        self.hist_discos = {}
+        self.fps_serie_app = ""
+        self.fps_extremos = {}
         self.stats = {k: [0, 0.0, 0.0] for k in self.hist}  # leituras, soma, maximo
         self.dados = None
         self.windows = {}
@@ -76,50 +80,31 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
             raiz.iconbitmap(default=os.path.join(RECURSOS, "icone.ico"))
         except tk.TclError:
             pass  # sem o arquivo de icone, usa o padrao
-        raiz.geometry("1360x900")
-        raiz.minsize(1120, 780)
+        raiz.geometry("1440x810")
+        raiz.minsize(1120, 680)
         self.arquivo_aparencia = os.path.join(DADOS, "aparencia.json")
         tema.carregar(self.arquivo_aparencia)
         self.pecas = pecas.Pecas()
-        # Layout principal: navegação lateral e painel de monitoramento.
-        self.layout = tk.Frame(raiz, bg=tema.FUNDO)
-        self.layout.pack(fill="both", expand=True)
-        self.sidebar = tk.Frame(self.layout, bg=tema.FUNDO, width=190)
-        self.sidebar.pack(side="left", fill="y")
-        self.sidebar.pack_propagate(False)
-        tk.Frame(self.sidebar, bg=tema.TRILHO, width=1).pack(side="right", fill="y")
-        tk.Label(self.sidebar, text="MONITOR", bg=tema.FUNDO, fg=tema.SUAVE,
-                 font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=22, pady=(28, 2))
-        tk.Label(self.sidebar, text="DO PC", bg=tema.FUNDO, fg=tema.TITULO,
-                 font=("Segoe UI", 19, "bold")).pack(anchor="w", padx=22, pady=(0, 30))
-        self.sidebar_widgets = []
-        for rotulo, ativo in (("VISÃO GERAL", True), ("", False), ("DESEMPENHO", False),
-                              ("Processador", False), ("Memória", False), ("Placa de vídeo", False),
-                              ("", False), ("FERRAMENTAS", False), ("Gráficos", False),
-                              ("Histórico", False), ("Configurações", False)):
-            if not rotulo:
-                tk.Frame(self.sidebar, bg=tema.FUNDO, height=16).pack()
-                continue
-            titulo = rotulo.isupper()
-            item = tk.Label(self.sidebar, text=("  " if not titulo else "") + rotulo,
-                            bg=tema.CARTAO if ativo else tema.FUNDO,
-                            fg=tema.TITULO if ativo or titulo else tema.SUAVE,
-                            font=("Segoe UI", 9 if titulo else 10, "bold" if titulo or ativo else "normal"),
-                            anchor="w", padx=16, pady=10 if titulo else 9)
-            item.pack(fill="x", padx=(12, 0) if ativo else 12, pady=2)
-            if not titulo:
-                self.sidebar_widgets.append((item, ativo))
-        tk.Label(self.sidebar, text="MONITORAMENTO EM TEMPO REAL",
-                 bg=tema.FUNDO, fg=tema.SUAVE, font=("Segoe UI", 8),
-                 wraplength=145, justify="left").pack(side="bottom", anchor="w", padx=22, pady=22)
-        self.tela = Tela(self.layout, highlightthickness=0, bg=tema.FUNDO)
-        self.tela.pack(side="left", fill="both", expand=True)
+        # O painel inteiro usa um único Canvas; os controles nativos da janela
+        # permanecem disponíveis (maximizar, minimizar, redimensionar e fechar).
+        self.pagina = "monitor"
+        self.tela = Tela(raiz, highlightthickness=0, bg=tema.FUNDO)
+        self.tela.pack(fill="both", expand=True)
         self.tela.bind("<Configure>", lambda e: self.desenhar())
         self.areas = []  # linhas clicaveis das listas: (x1, y1, x2, y2, programa)
         self.tela.bind("<Button-1>", self.clicar)
         self.tela.bind("<Motion>", lambda e: self.tela.configure(
             cursor="hand2" if self.acao_em(e.x, e.y) or self.programa_em(e.x, e.y) else ""))
         self.iniciar_listas()
+        self.rolagem["resumo"] = 0
+        # Atalhos para as mesmas ações da navegação lateral.
+        for i, acao in enumerate((lambda: self.ir_pagina("monitor"),
+                                   lambda: self.ir_pagina("graficos"),
+                                   lambda: self.ir_pagina("processos"),
+                                   lambda: self.abrir_configuracoes("historico"),
+                                   lambda: self.abrir_configuracoes("aparencia"),
+                                   lambda: self.abrir_configuracoes("mostrar")), 1):
+            raiz.bind(f"<Alt-Key-{i}>", lambda e, a=acao: a())
         raiz.protocol("WM_DELETE_WINDOW", self.fechar)
 
         if DEMO:
@@ -148,8 +133,8 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
         t = time.time()
         onda = lambda base, amp, f: max(0, min(100, base + amp * math.sin(t * f) + random.uniform(-4, 4)))
         self.fila.put({
-            "cpu": onda(38, 15, .4), "ram": onda(34, 2, .1), "ram_texto": "10,8 de 31,9 GB",
-            "gpu": onda(82, 12, .25), "vram": 4.2, "down": .06, "up": .01,
+            "cpu": onda(24, 8, .4), "ram": onda(62, 3, .1), "ram_texto": "9,9 de 16,0 GB",
+            "gpu": onda(35, 10, .25), "vram": 4.2, "down": .06, "up": .01,
             "discos": [{"nome": "C:", "ativo": 4, "leitura": .8, "escrita": .3},
                        {"nome": "D:", "ativo": 12, "leitura": 6.1, "escrita": .1}],
             "top_cpu": [{"nome": n, "valor": v, "itens": [(1000 + k, v / q) for k in range(q)]} for n, v, q in
@@ -172,6 +157,7 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
                 self.windows = {k: d.get(k) for k in ("cpu", "gpu", "vram")}  # reserva sem o Libre
                 d.update(self.medidas())
                 self.acompanhar_partida(d)
+                self.registrar_series(d)
                 for k, h in self.hist.items():
                     v = d.get(k)
                     h.append(v)
@@ -199,7 +185,7 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
     # Junta FPS, temperaturas e uso, preferindo o Libre e usando o Windows como reserva.
     def medidas(self):
         if DEMO:
-            return {"ping": 23, "espaco": {"C:": (120.0, 465.0), "D:": (610.0, 931.0)}, "clock_cpu": 4200.0, "watts_cpu": 65.0, "clock_gpu": 2650.0, "watts_gpu": 150.0, "vent_gpu": 1450.0, "alerta": "", "fps": 152.0, "fps_1": 98.0, "fps_media": 149.0, "fps_app": "jogo.exe", "temp_cpu": 68.0, "temp_gpu": 72.0}
+            return {"ping": 23, "espaco": {"C:": (120.0, 465.0), "D:": (610.0, 931.0)}, "clock_cpu": 3600.0, "watts_cpu": 32.0, "clock_gpu": 1850.0, "watts_gpu": 78.0, "vent_gpu": 1450.0, "alerta": "", "fps": 144.0 + 9 * math.sin(time.time() * 0.7), "fps_1": 120.0, "fps_media": 132.0, "fps_app": "jogo.exe", "temp_cpu": 48.0, "temp_gpu": 52.0}
         atual = self.fps.atual(fps.pid_em_primeiro_plano())
         sensores = self.temp.valores
         m = {"fps_app": atual[0] if atual else "", "fps": atual[1] if atual else None,

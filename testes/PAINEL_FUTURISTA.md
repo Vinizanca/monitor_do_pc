@@ -1,6 +1,6 @@
 # Painel Futurista — plano de implementação
 
-**Status: EM EXECUÇÃO** · 31/12/2026
+**Status: AGUARDANDO TESTE** · 31/12/2026
 
 Referência aprovada por Zanca: [Painel Futurista de Monitoramento do PC.png](Painel%20Futurista%20de%20Monitoramento%20do%20PC.png). Substitui a proposta visual anterior (PR #4). A referência é um mockup, não uma captura de sensores.
 
@@ -14,3 +14,7 @@ Referência aprovada por Zanca: [Painel Futurista de Monitoramento do PC.png](Pa
 - Compilação Python; teste do Canvas e modo demo, redimensionamento, navegação, temas, visibilidade e sensores ausentes.
 - Revisão em PR e teste em Windows 10/11/hardware real (incluindo atualização). Não declarar fidelidade pixel a pixel nem validação Windows sem evidência.
 - Itens ainda não validados permanecem em testes, conforme o fluxo de trabalho do projeto.
+
+## Evidências
+- Compilação e cinco testes locais aprovados; conferência visual de composição com Canvas simulado.
+- Pendente: execução do teste Tk em Windows, verificação por Claude e teste em hardware real. Relatório: [relatorios/2026-12-31-painel-futurista.md](../relatorios/2026-12-31-painel-futurista.md).

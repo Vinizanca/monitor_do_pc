@@ -48,9 +48,10 @@ class JanelaAparencia:
         self.botao_pecas = botao(self.topo, "Peças do PC", lambda: self.abrir_configuracoes("instalado"))
         self.botao_config = botao(self.topo, "⚙ Configurações", self.abrir_configuracoes)
         self.botao_atualizar = botao(self.topo, "Atualizar", self.procurar_atualizacao)
-        for b in (self.botao_atualizar, self.botao_pecas, self.botao_config):
-            b.pack(side="left", padx=3)
-        self.topo.place(relx=1.0, x=-14, y=16, anchor="ne")
+        # Peças e configurações são acessíveis diretamente pelo painel.
+        # Mantém os objetos existentes e o botão de atualização, inclusive seus estados.
+        self.botao_atualizar.pack(side="left", padx=3)
+        self.topo.place(relx=1.0, x=-14, y=5, anchor="ne")
         self.janela_config = None
         self.colorir_fixos()
 
