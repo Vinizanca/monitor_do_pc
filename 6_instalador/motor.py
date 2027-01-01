@@ -417,6 +417,98 @@ def remover_registro():
         pass
 
 
+# ---------- atualização manual ----------
+def instalacao_existente():
+    """Reconhece a instalação local, sem acessar a rede nem alterar arquivos."""
+    pasta = pasta_instalacao()
+    return (os.path.isfile(os.path.join(pasta, "runtime", EXE)) and
+            os.path.isfile(os.path.join(pasta, "app", "monitor_gui.pyw")))
+
+
+def atualizar_instalacao(aceite, ciencia, avisar, passo):
+    """Atualiza apenas o programa, sem reinstalar os componentes opcionais."""
+    if not termos.pode_avancar(aceite, ciencia):
+        raise RuntimeError("Aceite os Termos de Uso e confirme a ciência do Aviso de Privacidade.")
+    if not instalacao_existente():
+        raise RuntimeError("Instalação não encontrada. Abra novamente o instalador.")
+    pasta = pasta_instalacao()
+    info = ler_registro_instalado()
+    if not isinstance(info, dict) or not isinstance(info.get("componentes"), list):
+        raise RuntimeError("O registro da instalação está incompleto. A atualização não foi iniciada.")
+    if os.name == "nt" and localizar.processos_com_nome(EXE):
+        raise RuntimeError("Feche o Monitor do PC normalmente antes de atualizar e tente novamente.")
+    avisos = []
+    # O estágio e o backup ficam ao lado da instalação, no mesmo volume.
+    temporaria = tempfile.mkdtemp(prefix="MonitorPC-atualizacao-", dir=os.path.dirname(pasta))
+    novo = os.path.join(temporaria, "novo")
+    anterior = os.path.join(temporaria, "anterior")
+    os.makedirs(novo)
+    os.makedirs(anterior)
+    movidos, aplicados = [], []
+    guardar_backup = False
+    try:
+        avisar("Preparando os arquivos da atualização...")
+        passo(0, 3)
+        if not os.path.isfile(os.path.join(recursos(), "monitor_gui.pyw")) or not os.path.isfile(os.path.join(pasta_runtime(), "pythonw.exe")):
+            raise RuntimeError("O instalador está incompleto.")
+        shutil.copytree(pasta_runtime(), os.path.join(novo, "runtime"))
+        shutil.copytree(recursos(), os.path.join(novo, "app"), ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copy2(os.path.join(novo, "runtime", "pythonw.exe"), os.path.join(novo, "runtime", EXE))
+        aviso_fps = conferir_presentmon(os.path.join(novo, "app"))
+        if aviso_fps:
+            avisos.append(aviso_fps)
+            avisar("AVISO - " + aviso_fps)
+        nome, contato = dados_do_responsavel()
+        documentos = {
+            "termos_de_uso.txt": termos.texto_uso(nome, contato),
+            "aviso_de_privacidade.txt": termos.aviso_privacidade(nome, contato),
+            "aceite.txt": (f"Termos de Uso, versão {termos.VERSAO}: aceitos.\n"
+                           f"Aviso de Privacidade, versão {termos.VERSAO}: ciência confirmada.\n"
+                           f"Data e hora local: {datetime.datetime.now():%d/%m/%Y %H:%M:%S}.\n"
+                           "Registro guardado somente neste computador. Não é consentimento genérico.\n"),
+        }
+        for arquivo, texto in documentos.items():
+            with open(os.path.join(novo, arquivo), "w", encoding="utf-8-sig") as f:
+                f.write(texto)
+        with open(os.path.join(novo, "instalado.json"), "w", encoding="utf-8") as f:
+            json.dump({**info, "versao": termos.VERSAO}, f)
+        avisar("Substituindo somente o programa e os documentos...")
+        passo(1, 3)
+        guardar_backup = True  # preserva a cópia mesmo se houver interrupção abrupta
+        for nome in ("runtime", "app", *documentos, "instalado.json"):
+            destino = os.path.join(pasta, nome)
+            if os.path.lexists(destino):
+                os.replace(destino, os.path.join(anterior, nome))
+                movidos.append(nome)
+            os.replace(os.path.join(novo, nome), destino)
+            aplicados.append(nome)
+        guardar_backup = False
+    except Exception as e:
+        # Restaura os arquivos anteriores em caso de falha durante a troca.
+        try:
+            for nome in reversed(aplicados):
+                os.replace(os.path.join(pasta, nome), os.path.join(novo, nome))
+            for nome in reversed(movidos):
+                os.replace(os.path.join(anterior, nome), os.path.join(pasta, nome))
+            guardar_backup = False
+        except OSError as rollback:
+            guardar_backup = True
+            raise RuntimeError(f"A atualização falhou e o backup foi preservado em {temporaria}: {rollback}") from e
+        raise RuntimeError(f"A atualização foi cancelada; os arquivos anteriores foram preservados. {e}") from e
+    finally:
+        if not guardar_backup:
+            shutil.rmtree(temporaria, ignore_errors=True)
+    passo(2, 3)
+    if os.name == "nt":
+        try:
+            registrar_desinstalacao(pasta, termos.VERSAO)
+        except OSError as e:
+            avisos.append(f"Registro da instalação: {e}")
+    avisar("Histórico, configurações e componentes opcionais preservados.")
+    passo(3, 3)
+    return avisos
+
+
 # ---------- instalacao ----------
 # Executa todas as etapas da instalacao.
 def instalar(selecao, avisar, passo):

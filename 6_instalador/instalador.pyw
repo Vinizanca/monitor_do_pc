@@ -23,9 +23,11 @@ class App:
     # Cria a janela e escolhe instalar ou desinstalar.
     def __init__(self, raiz, modo_desinstalar):
         self.raiz, self.desinstalando = raiz, modo_desinstalar
+        self.atualizando = not modo_desinstalar and motor.instalacao_existente()
         self.ocupado = False
         self.fila = queue.Queue()
-        raiz.title("Desinstalar o Monitor do PC" if modo_desinstalar else "Monitor Installer")
+        raiz.title("Desinstalar o Monitor do PC" if modo_desinstalar else
+                   "Atualizar o Monitor do PC" if self.atualizando else "Monitor Installer")
         raiz.geometry("800x620")
         raiz.minsize(760, 580)
         raiz.configure(bg=FUNDO)
@@ -114,8 +116,12 @@ class App:
     # Pagina 1: termos e aceite.
     def pagina_termos(self):
         self.limpar()
-        self.rotulo(self.corpo, "Monitor do PC: Termos de Uso e Privacidade", 15, negrito=True).pack(fill="x")
-        self.rotulo(self.corpo, "Leia os dois documentos. Para continuar, aceite os termos e confirme a ciência do aviso.", 10, SUAVE, wraplength=700).pack(fill="x", pady=(2, 8))
+        titulo = "Atualização: Termos de Uso e Privacidade" if self.atualizando else "Monitor do PC: Termos de Uso e Privacidade"
+        self.rotulo(self.corpo, titulo, 15, negrito=True).pack(fill="x")
+        introducao = ("Feche o Monitor do PC antes de atualizar. Seu histórico, configurações e componentes já instalados serão preservados. "
+                      "Leia e confirme os dois documentos para atualizar." if self.atualizando else
+                      "Leia os dois documentos. Para continuar, aceite os termos e confirme a ciência do aviso.")
+        self.rotulo(self.corpo, introducao, 10, SUAVE, wraplength=700).pack(fill="x", pady=(2, 8))
         quadro, texto = self.caixa_texto(self.corpo)
         quadro.pack(fill="both", expand=True)
         texto.insert("1.0", motor.texto_dos_termos())
@@ -123,9 +129,12 @@ class App:
         self.aceito = tk.BooleanVar(value=False)
         self.ciencia = tk.BooleanVar(value=False)
 
+        rotulo_proximo = "Atualizar" if self.atualizando else "Avançar"
+        acao_proxima = self.iniciar_atualizacao if self.atualizando else self.pagina_componentes
+
         def atualizar_aceite():
             permitido = motor.termos.pode_avancar(self.aceito.get(), self.ciencia.get())
-            self.configurar(self.botao_proximo, "Avançar", self.pagina_componentes, permitido)
+            self.configurar(self.botao_proximo, rotulo_proximo, acao_proxima, permitido)
 
         for rotulo, variavel in (("Li e aceito os Termos de Uso", self.aceito),
                                   ("Li e estou ciente do Aviso de Privacidade", self.ciencia)):
@@ -133,7 +142,7 @@ class App:
                            bg=FUNDO, fg=TEXTO, selectcolor=FUNDO, activebackground=FUNDO, activeforeground=TEXTO,
                            font=(FONTE, 10, "bold")).pack(anchor="w", pady=(5, 0))
         self.configurar(self.botao_voltar, "Voltar", None, visivel=False)
-        self.configurar(self.botao_proximo, "Avançar", self.pagina_componentes, False)
+        self.configurar(self.botao_proximo, rotulo_proximo, acao_proxima, False)
 
     # ---------- 2. componentes ----------
     # Pagina 2: escolha dos componentes.
@@ -256,12 +265,21 @@ class App:
         self.pagina_andamento("Instalando...")
         self.executar(lambda av, pa: motor.instalar(sel, av, pa), lambda r: self.pagina_final(r, sel))
 
+    def iniciar_atualizacao(self):
+        aceite, ciencia = self.aceito.get(), self.ciencia.get()
+        if not motor.termos.pode_avancar(aceite, ciencia):
+            return
+        self.pagina_andamento("Atualizando...")
+        self.executar(lambda av, pa: motor.atualizar_instalacao(aceite, ciencia, av, pa),
+                      lambda r: self.pagina_final(r, {}))
+
     # Mostra o resultado.
     def pagina_final(self, r, sel):
         self.limpar()
         self.botao_cancelar.pack_forget()
         erro, avisos = r.get("erro"), r.get("avisos", [])
-        titulo = "A instalação falhou" if erro else ("Instalação concluída com avisos" if avisos else "Instalação concluída!")
+        operacao = "Atualização" if self.atualizando else "Instalação"
+        titulo = f"{operacao} falhou" if erro else (f"{operacao} concluída com avisos" if avisos else f"{operacao} concluída!")
         self.rotulo(self.corpo, titulo, 15, VERMELHO if erro else (AMARELO if avisos else VERDE), True).pack(fill="x")
         mensagens = [erro] if erro else list(avisos)
         if not erro:
