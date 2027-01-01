@@ -53,7 +53,7 @@ def montar(app, pagina):
     corpo.grid_columnconfigure(0, weight=1)
     quadros = []
     for nome, parte in (("Arquivos temporários", _temporarios), ("Iniciar com o Windows", _inicializacao),
-                        ("Sistema", _sistema)):
+                        ("Sistema", _sistema), ("Jogo e rede", _jogo_rede)):
         quadro = app.pintar(tk.Frame(corpo), bg="fundo")
         quadro.grid(row=0, column=0, sticky="nsew")
         parte(app, quadro)
@@ -255,3 +255,23 @@ def _inicializacao(app, quadro):
         detalhe.configure(text=erro or ("Selecione um programa." if itens else "Nenhum programa encontrado."))
 
     _em_segundo_plano(quadro, limpeza.inicializacao, pronto)
+
+
+def _jogo_rede(app, quadro):
+    """Compartilha o controle de Partidas e a mesma tarefa do Windows."""
+    app.rede_gamer(quadro)
+    app.titulo_config(quadro, "Jogos compatíveis")
+    app.texto_config(quadro, "Roblox, Counter-Strike 2, Fortnite, GTA V, EA Sports FC 26, PC Fish e Rob Run.",
+                     wraplength=500).pack(fill="x", pady=(0, 12))
+    app.titulo_config(quadro, "Modo de Jogo do Windows")
+    app.texto_config(quadro, "O Windows controla esse recurso separadamente do limite de rede.",
+                     "suave", 9, wraplength=500).pack(fill="x", pady=(0, 6))
+
+    def abrir():
+        import os
+        try:
+            os.startfile("ms-settings:gaming-gamemode")
+        except OSError:
+            messagebox.showinfo("Modo de Jogo", "Abra Configurações > Jogos > Modo de Jogo no Windows.", parent=quadro)
+
+    app.botao_leve(quadro, "Abrir Modo de Jogo do Windows", abrir).pack(anchor="w")
