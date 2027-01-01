@@ -27,3 +27,9 @@ Nenhuma falha bloqueante encontrada no que foi testado. A área Limpeza abre den
 
 ## Não verificado
 Computador Windows real, sensores, FPS, geração e instalação do instalador.
+
+## Correções propostas (ramo `claude/abas-de-uso`, aguardando revisão)
+- Quatro abas na página **Processos**; clicar em CPU, GPU ou RAM no Monitor abre a aba correspondente. O uso por programa da placa de vídeo só é medido com essas abas abertas.
+- C-03: faixa livre para os botões do balão. C-04: linha de placa-mãe só aparece com sensor.
+- C-01: arquivo do responsável volta a `PREENCHER`; o workflow preenche com os segredos `RESPONSAVEL_NOME` e `RESPONSAVEL_EMAIL`. O histórico do Git não foi alterado.
+- Validação: 14 testes, teste da janela e capturas no Linux. Contadores de GPU e workflow **não testados no Windows / GitHub Actions**.

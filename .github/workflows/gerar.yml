@@ -44,6 +44,16 @@ jobs:
           4c949341b1893c8c6ad82f7fb4eedf622cd1fd9c22a9af8f19b2dac19d1947b6  Licenca_PresentMon.txt
           FIM
           tar -xzf py.tar.gz
+      - name: Preencher o responsável pelos termos (dos segredos do repositório)
+        env:
+          NOME: ${{ secrets.RESPONSAVEL_NOME }}
+          EMAIL: ${{ secrets.RESPONSAVEL_EMAIL }}
+        run: |
+          if [ -n "$NOME" ] && [ -n "$EMAIL" ]; then
+            printf 'NOME=%s\nEMAIL=%s\n' "$NOME" "$EMAIL" > 6_instalador/dados_do_responsavel.txt
+          else
+            echo "::warning::Segredos do responsável não definidos; os termos sairão incompletos."
+          fi
       - name: Montar o instalador
         run: python3 7_gerar_exe/montar.py baixados/python baixados/PresentMon-2.6.0-x64.exe baixados/Licenca_PresentMon.txt
       - name: Gerar hash do instalador experimental
