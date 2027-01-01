@@ -112,6 +112,34 @@ with tempfile.TemporaryDirectory(prefix="monitor-demo-") as pasta:
         monitor.desenhar()
         tema.restaurar()
         monitor.atualizar_aparencia()
+        # Overlay modular real: geometria, textos, métricas ocultas e troca de tema.
+        b = monitor.balao
+        b.obter = lambda: {"fps": 60, "fps_1": 38, "cpu": 12, "temp_cpu": 58,
+                           "gpu": 13, "temp_gpu": 52, "ram": 35, "ping": 19}
+        b.alternar()
+        raiz.update()
+        assert b.visivel
+        for nome in tema.TEMAS:
+            tema.escolher(nome)
+            for tamanho in (9, 12, 24):
+                tema.opcoes["tamanho"] = tamanho
+                b.aplicar_tema()
+                raiz.update_idletasks()
+                textos = [b.tela.itemcget(i, "text") for i in b.tela.find_all() if b.tela.type(i) == "text"]
+                assert {"FPS","60","(mín 38)","CPU","GPU","58°C","52°C","RAM","PING"} <= set(textos), textos
+                w,h = b.dimensoes
+                for i in b.tela.find_all():
+                    if b.tela.type(i) == "text":
+                        x,y,xx,yy = b.tela.bbox(i)
+                        assert 0 <= x <= xx <= w and 0 <= y <= yy <= h, (nome,tamanho,b.tela.itemcget(i,"text"),b.tela.bbox(i),w,h)
+        for k in ("fps","fps1","cpu","temp_cpu","gpu","temp_gpu","ram","ping","extra_cpu","extra_gpu","rede"):
+            tema.mostrar_item("balao", k, False)
+        b.desenhar()
+        assert any(b.tela.itemcget(i,"text")=="Balão vazio" for i in b.tela.find_all() if b.tela.type(i)=="text")
+        b.alternar()
+        assert not b.visivel
+        tema.restaurar()
+        b.aplicar_tema()
         raiz.after(1300,raiz.quit)
         raiz.mainloop()
         assert not erros,erros

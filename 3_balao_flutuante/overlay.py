@@ -3,8 +3,9 @@
 # ======================================================================
 """Balao flutuante com FPS, temperaturas e uso, acionado por uma tecla global.
 Usa apenas uma janela comum do Windows: nada e injetado no jogo."""
-import ctypes, json, os, queue, threading
+import collections, ctypes, json, math, os, queue, threading
 import tkinter as tk
+from tkinter import font as tkfont
 
 import tema
 
@@ -62,6 +63,46 @@ def linhas(d):
     return saida or [("Balão", "vazio")]
 
 
+def modelo_modular(d):
+    """Dados por célula, sem substituir leituras ausentes por zero."""
+    ver = lambda item: tema.visivel("balao", item)
+    def numero(chave, unidade=""):
+        valor = d.get(chave)
+        return "--" if not isinstance(valor, (int, float)) or not math.isfinite(valor) else f"{valor:.0f}{unidade}"
+    fps = (numero("fps") if ver("fps") else None,
+           f"(mín {numero('fps_1')})" if ver("fps1") else None)
+    linhas_grade, extras = [], []
+    video = []
+    for nome, uso, temp in (("CPU", "cpu", "temp_cpu"), ("GPU", "gpu", "temp_gpu")):
+        valor = numero(uso, "%") if ver(uso) else ""
+        temperatura = numero(temp, "°C") if ver(temp) else ""
+        if valor or temperatura:
+            video.append((nome, valor or temperatura, temperatura if valor else ""))
+        extra = tema.texto_extra(d, uso) if ver("extra_" + uso) else ""
+        if extra:
+            extras.append((nome, extra))
+    if video:
+        linhas_grade.append(video)
+    outros = []
+    if ver("ram"):
+        outros.append(("RAM", numero("ram", "%"), ""))
+    if ver("ping"):
+        outros.append(("PING", numero("ping", " ms"), ""))
+    if outros:
+        linhas_grade.append(outros)
+    if ver("rede"):
+        def decimal(chave):
+            valor = d.get(chave)
+            return "--" if not isinstance(valor, (int, float)) or not math.isfinite(valor) else f"{valor:.1f}"
+        linhas_grade.append([("VRAM", f"{decimal('vram')} GB", "")])
+        extras.append(("REDE", f"↓{decimal('down')} ↑{decimal('up')} MB/s"))
+    return fps, linhas_grade, extras
+
+
+def amostra_fps(valor):
+    return valor if isinstance(valor, (int, float)) and math.isfinite(valor) and valor >= 0 else None
+
+
 # Tecla global registrada no Windows.
 class Atalho:
     """Tecla global registrada no Windows (RegisterHotKey), sem monitorar o teclado."""
@@ -113,8 +154,12 @@ class Balao:
         j.overrideredirect(True)
         j.attributes("-topmost", True)
         j.attributes("-alpha", 0.0)
-        self.texto = tk.Label(j, justify="left", padx=12, pady=8)
-        self.texto.pack()
+        self.tela = tk.Canvas(j, highlightthickness=0, borderwidth=0)
+        self.tela.pack()
+        self.amostras = collections.deque(maxlen=20)
+        self.fps_app = None
+        self.ultimo_desenho = None
+        self.dimensoes = None
         self.hwnd = None
         if WINDOWS:
             j.update_idletasks()
@@ -140,8 +185,12 @@ class Balao:
     # Aplica cores, tamanho e opacidade escolhidos.
     def aplicar_tema(self):
         self.janela.configure(bg=tema.BALAO_FUNDO)
-        self.texto.configure(bg=tema.BALAO_FUNDO, fg=tema.BALAO_TEXTO,
-                             font=("Consolas", tema.opcoes["tamanho"], "bold"))
+        self.tela.configure(bg=tema.BALAO_FUNDO)
+        tamanho = tema.opcoes["tamanho"]
+        self.fonte = tkfont.Font(root=self.raiz, family="Consolas", size=tamanho, weight="bold")
+        self.fonte_menor = tkfont.Font(root=self.raiz, family="Consolas", size=max(8, tamanho - 2), weight="bold")
+        self.fonte_fps = tkfont.Font(root=self.raiz, family="Consolas", size=round(tamanho * 1.8), weight="bold")
+        self.ultimo_desenho = None
         self.painel.configure(bg=tema.FUNDO)
         for b in (self.botao_ver, self.botao_tecla, self.botao_canto):
             b.configure(bg=tema.TRILHO, fg=tema.TEXTO, activebackground=tema.TRILHO,
@@ -224,7 +273,10 @@ class Balao:
     # Mostra ou esconde o balao.
     def alternar(self):
         self.visivel = not self.visivel
-        self.desenhar()
+        if self.visivel:
+            self.amostras.clear()
+            self.ultimo_desenho = None
+            self.desenhar()
         self.posicionar()
         self.janela.attributes("-alpha", tema.opcoes["opacidade"] / 100 if self.visivel else 0.0)
 
@@ -238,15 +290,124 @@ class Balao:
         y = m if canto in (0, 1) else j.winfo_screenheight() - h - m
         j.geometry(f"+{x}+{y}")
 
-    # Atualiza os numeros do balao.
+    # Atualiza o painel modular; a geometria só muda quando necessário.
     def desenhar(self):
         d = self.obter() or {}
-        texto = "\n".join(f"{a}  {b}" for a, b in linhas(d))
-        cor = tema.VERMELHO if d.get("alerta") else tema.BALAO_TEXTO
-        if cor != self.texto.cget("fg"):
-            self.texto.configure(fg=cor)
-        if texto != self.texto.cget("text"):
-            self.texto.configure(text=texto)
+        fps, grade, extras = modelo_modular(d)
+        atual, minimo = fps
+        if d.get("fps_app") != self.fps_app:
+            self.fps_app = d.get("fps_app")
+            self.amostras.clear()
+        if atual is not None and self.visivel:
+            amostra = amostra_fps(d.get("fps"))
+            self.amostras.append(amostra)
+        else:
+            self.amostras.clear()
+        estado = (fps, grade, extras, tuple(self.amostras), bool(d.get("alerta")))
+        if estado == self.ultimo_desenho:
+            return
+        self.ultimo_desenho = estado
+        tela, f, fm, ff = self.tela, self.fonte, self.fonte_menor, self.fonte_fps
+        fundo = tema.BALAO_FUNDO
+        rotulo = tema.VERMELHO if d.get("alerta") else tema.BALAO_TEXTO
+        valor = "#f4f4f5" if tema.escura(fundo) else "#111827"
+        magenta = tema.VERMELHO if d.get("alerta") else tema.GPU
+        ciano = tema.AZUL
+        linha = max(f.metrics("linespace"), fm.metrics("linespace"))
+        pad = max(6, linha // 3)
+        borda = max(2, linha // 7)
+        margem = borda + pad
+        tem_fps = atual is not None or minimo is not None
+        largura_fps = max(f.measure("FPS"), ff.measure("9999"), fm.measure(minimo or ""), ff.measure(atual or "")) + 2*pad
+        largura_celula = max(f.measure("CPU 100%"), f.measure("PING 999 ms"),
+                            *(f.measure(n+" "+v) for row in grade for n,v,_ in row)) + 2*pad
+        # Células de temperatura usam duas linhas; ausência não deixa uma coluna vazia.
+        alturas = [max(2*pad + linha, 3*pad + 2*linha if any(t for _,_,t in row) else 0) for row in grade]
+        total_grade = sum(alturas)
+        altura_fps = 2*pad + linha + (ff.metrics("linespace") if atual is not None else 0) + (fm.metrics("linespace") if minimo else 0) + (linha if atual is not None else 0)
+        altura_corpo = max(total_grade, altura_fps if tem_fps else 0, linha + 2*pad)
+        colunas = max((len(row) for row in grade), default=0)
+        largura_corpo = (largura_fps if tem_fps else 0) + colunas*largura_celula
+        largura_corpo = max(largura_corpo, f.measure("Balão vazio")+2*pad,
+                            *(fm.measure(n+"  "+v)+2*pad for n,v in extras))
+        w = largura_corpo + 2*margem
+        h = altura_corpo + len(extras)*(linha+pad) + 2*margem
+        tela.delete("all")
+        mudou_tamanho = (w,h) != self.dimensoes
+        if mudou_tamanho:
+            self.dimensoes = (w,h)
+            tela.configure(width=w, height=h)
+        # A moldura tem cantos arredondados, dois acentos do tema e divisórias internas.
+        x0,y0,x1,y1 = borda/2,borda/2,w-borda/2,h-borda/2
+        r = min(2*pad, w/4, h/4)
+        tela.create_line(x0,y0+r,x0,y0,x0+r,y0,x1-r,y0,x1,y0,x1,y0+r,x1,h/2,
+                         smooth=True, splinesteps=12, fill=magenta, width=borda)
+        tela.create_line(x1,h/2,x1,y1-r,x1,y1,x1-r,y1,x0+r,y1,x0,y1,x0,y1-r,x0,h/2,
+                         smooth=True, splinesteps=12, fill=ciano, width=borda)
+        tela.create_line(x0,y0+r,x0,h/2,fill=magenta,width=borda)
+        def texto(x,y,conteudo,fonte,cor,ancora="center"):
+            if conteudo:
+                tela.create_text(x,y,text=conteudo,font=fonte,fill=cor,anchor=ancora)
+        def divisor(x,y,xx,yy,cor=magenta):
+            tela.create_line(x,y,xx,yy,fill=cor,width=max(1,borda//2))
+        esquerda, topo, direita = margem, margem, w-margem
+        fim = topo+altura_corpo
+        if tem_fps:
+            fw = largura_fps if grade else largura_corpo
+            cx = esquerda+fw/2
+            fy = topo+pad
+            texto(cx,fy+linha/2,"FPS",f,rotulo)
+            fy += linha
+            if atual is not None:
+                altura_num = ff.metrics("linespace")
+                texto(cx,fy+altura_num/2,atual,ff,valor)
+                fy += altura_num
+            if minimo:
+                texto(cx,fy+fm.metrics("linespace")/2,minimo,fm,valor)
+                fy += fm.metrics("linespace")
+            if atual is not None:
+                # Gráfico das últimas leituras, escala automática, sem dados simulados.
+                validas = [v for v in self.amostras if v is not None]
+                escala = max(1, max(validas,default=1))
+                gx, base = esquerda+pad, min(fim-pad,fy+linha)
+                passo = (fw-2*pad)/self.amostras.maxlen
+                for i,v in enumerate(self.amostras):
+                    if v is not None:
+                        x = gx+i*passo
+                        tela.create_rectangle(x,base-(linha-3)*v/escala,x+max(1,passo-1),base,fill=rotulo,outline="")
+                divisor(gx,base+1,esquerda+fw-pad,base+1,ciano)
+            esquerda += fw
+            if grade:
+                divisor(esquerda,topo-pad//2,esquerda,fim,magenta)
+        if grade:
+            y = topo
+            # Preenche a altura do corpo mesmo quando o FPS é a seção mais alta.
+            for idx,row in enumerate(grade):
+                hh = alturas[idx] + (altura_corpo-total_grade)/len(grade)
+                cw = (direita-esquerda)/len(row)
+                for j,(nome,v,temp) in enumerate(row):
+                    x = esquerda+j*cw
+                    cx = x+cw/2
+                    cy = y+hh/2 - (linha+pad)/2 if temp else y+hh/2
+                    tw = f.measure(nome+" "+v)
+                    texto(cx-tw/2,cy,nome,f,rotulo,"w")
+                    texto(cx+tw/2,cy,v,f,valor,"e")
+                    if temp:
+                        divisor(x+pad,cy+linha/2+1,x+cw-pad,cy+linha/2+1,ciano)
+                        texto(cx,cy+linha+pad,temp,f,valor)
+                    if j:
+                        divisor(x,y,x,y+hh)
+                y += hh
+                if idx < len(grade)-1:
+                    divisor(esquerda,y,direita,y)
+        elif not tem_fps and not extras:
+            texto(w/2,topo+altura_corpo/2,"Balão vazio",f,valor)
+        y = fim
+        for nome,v in extras:
+            divisor(margem,y,direita,y)
+            texto(margem+pad,y+(linha+pad)/2,nome+"  "+v,fm,valor,"w")
+            y += linha+pad
+        if mudou_tamanho:
             self.posicionar()
 
     # Laco que observa a tecla e atualiza o balao.
