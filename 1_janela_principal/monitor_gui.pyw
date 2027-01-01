@@ -103,7 +103,7 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
                                    lambda: self.ir_pagina("processos"),
                                    lambda: self.abrir_configuracoes("historico"),
                                    lambda: self.abrir_configuracoes("aparencia"),
-                                   lambda: self.abrir_configuracoes("mostrar")), 1):
+                                   lambda: self.abrir_configuracoes()), 1):
             raiz.bind(f"<Alt-Key-{i}>", lambda e, a=acao: a())
         raiz.protocol("WM_DELETE_WINDOW", self.fechar)
 

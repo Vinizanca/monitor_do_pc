@@ -1,6 +1,6 @@
 # ======================================================================
-# JANELA "CONFIGURACOES": menu lateral com uma area para cada assunto.
-# As areas sao criadas uma vez e apenas repintadas; por isso a janela nao pisca ao mudar uma opcao.
+# ABAS INTEGRADAS: Histórico, Aparência e Configurações dentro do painel principal.
+# As áreas são criadas sob demanda e reutilizadas, preservando seu estado.
 # ======================================================================
 import ctypes, os, queue, threading
 import tkinter as tk
@@ -32,7 +32,58 @@ def barra_de_titulo(janela):
         pass  # Windows sem esse recurso
 
 
-# Parte do Monitor com a janela de configuracoes.
+class PaginaRolavel(tk.Frame):
+    """Conteúdo Tk nativo que se adapta à área central, sem abrir uma nova janela."""
+    def __init__(self, app, pai):
+        super().__init__(pai, bg=tema.FUNDO)
+        app.pintar(self, bg="fundo")
+        self.tela = app.pintar(tk.Canvas(self, highlightthickness=0, bd=0,
+                                        width=1, height=1, yscrollincrement=16), bg="fundo")
+        barra = tk.Scrollbar(self, orient="vertical", command=self.tela.yview)
+        app.pintar(barra, bg="trilho", activebackground="suave", troughcolor="fundo")
+        barra.pack(side="right", fill="y")
+        self.tela.pack(side="left", fill="both", expand=True)
+        self.tela.configure(yscrollcommand=barra.set)
+        self.corpo = app.pintar(tk.Frame(self.tela, padx=20, pady=12), bg="fundo")
+        self.item = self.tela.create_window(0, 0, window=self.corpo, anchor="nw")
+        self.tela.bind("<Configure>", self.ajustar)
+        self.corpo.bind("<Configure>", self.ajustar)
+        # Bindtag local: a roda rola só esta página, sem interferir nas
+        # listas de programas, no Canvas principal ou em outras janelas.
+        self.tag_roda = "Roda_" + str(self)
+        self.bind_class(self.tag_roda, "<MouseWheel>", self.rolar)
+        self.bind_class(self.tag_roda, "<Button-4>", self.rolar)
+        self.bind_class(self.tag_roda, "<Button-5>", self.rolar)
+
+    def ajustar(self, _=None):
+        largura = max(1, self.tela.winfo_width())
+        altura = max(self.tela.winfo_height(), self.corpo.winfo_reqheight(), 1)
+        if (largura, altura) != getattr(self, "_medidas", None):
+            self._medidas = largura, altura
+            self.tela.itemconfigure(self.item, width=largura, height=altura)
+            self.tela.configure(scrollregion=(0, 0, largura, altura))
+
+    def vincular_roda(self, widget=None):
+        widget = self if widget is None else widget
+        if isinstance(widget, (tk.Listbox, tk.Text, tk.Scrollbar, tk.Scale, tk.Menu)):
+            return
+        tags = widget.bindtags()
+        if self.tag_roda not in tags:
+            widget.bindtags((self.tag_roda,) + tags)
+        for filho in widget.winfo_children():
+            self.vincular_roda(filho)
+
+    def rolar(self, evento):
+        num = getattr(evento, "num", None)
+        delta = getattr(evento, "delta", 0)
+        if num == 4 or delta > 0:
+            self.tela.yview_scroll(-3, "units")
+        elif num == 5 or delta < 0:
+            self.tela.yview_scroll(3, "units")
+        return "break"
+
+
+# Parte do Monitor que monta e mantém as abas de configuração.
 class JanelaAparencia:
     # areas do menu lateral: (identificador, nome, metodo que monta)
     AREAS = (("aparencia", "◐  Aparência", "area_aparencia"), ("mostrar", "▦  O que mostrar", "area_mostrar"),
@@ -52,7 +103,10 @@ class JanelaAparencia:
         # Mantém os objetos existentes e o botão de atualização, inclusive seus estados.
         self.botao_atualizar.pack(side="left", padx=3)
         self.topo.place(relx=1.0, x=-14, y=5, anchor="ne")
-        self.janela_config = None
+        self.painel_config = None
+        self.ultima_area_config = "mostrar"
+        self.area_atual = None
+        self._pos_painel = None
         self.colorir_fixos()
 
     # Pinta o que nao e redesenhado no quadro principal.
@@ -71,48 +125,84 @@ class JanelaAparencia:
         self.colorir_fixos()
         self.balao.aplicar_tema()
         self.desenhar()
-        if self.janela_config and self.janela_config.winfo_exists():
+        if self.painel_config is not None:
             self.pintar_config()
 
-    # ---------- janela e menu lateral ----------
-    # Abre a janela (uma so) na area pedida.
+    # ---------- páginas embutidas ----------
+    # O histórico e a aparência têm sua própria aba. As demais áreas
+    # pertencem à aba Configurações, com um menu de subpáginas no conteúdo.
     def abrir_configuracoes(self, area=None):
-        if not (self.janela_config and self.janela_config.winfo_exists()):
-            j = self.janela_config = tk.Toplevel(self.raiz)
-            j.title("Configurações")
-            j.geometry("780x640")
-            j.resizable(False, False)
-            self.pintados = []  # (widget, {propriedade: nome da cor})
-            self.ao_pintar = []  # acertos que nao sao so trocar uma cor
-            self.paginas, self.botoes_area = {}, {}
-            self.area_atual = "aparencia"
-            self.menu = self.pintar(tk.Frame(j, width=180), bg="cartao")
-            self.menu.pack(side="left", fill="y")
-            self.menu.pack_propagate(False)
-            self.conteudo = self.pintar(tk.Frame(j), bg="fundo")
-            self.conteudo.pack(side="left", fill="both", expand=True)
-            self.conteudo.grid_rowconfigure(0, weight=1)
-            self.conteudo.grid_columnconfigure(0, weight=1)
-            for ident, nome, _ in self.AREAS:
-                b = tk.Button(self.menu, text=nome, anchor="w", relief="flat", bd=0, padx=14, pady=8,
-                              cursor="hand2", command=lambda i=ident: self.mostrar_area(i))
-                b.pack(fill="x", pady=1)
-                self.botoes_area[ident] = b
-            self.botao_leve(self.menu, "Restaurar padrão",
-                            lambda: (tema.restaurar(), self.atualizar_aparencia())).pack(side="bottom", pady=12)
-        self.janela_config.lift()
-        self.mostrar_area(area or self.area_atual)
+        ident = area or self.ultima_area_config
+        self.mostrar_area(ident)
 
-    # Traz uma area para a frente, criando-a na primeira vez.
+    def criar_painel_config(self):
+        self.pintados = []
+        self.ao_pintar = []
+        self.paginas, self.botoes_area = {}, {}
+        self.painel_config = self.pintar(tk.Frame(self.tela, bd=0, highlightthickness=0), bg="fundo")
+        self.painel_config.grid_columnconfigure(0, weight=1)
+        self.painel_config.grid_rowconfigure(1, weight=1)
+        self.menu = self.pintar(tk.Frame(self.painel_config, padx=12, pady=8), bg="cartao")
+        self.menu.grid(row=0, column=0, sticky="ew", pady=(0, 6))
+        self.conteudo = self.pintar(tk.Frame(self.painel_config), bg="fundo")
+        self.conteudo.grid(row=1, column=0, sticky="nsew")
+        self.conteudo.grid_rowconfigure(0, weight=1)
+        self.conteudo.grid_columnconfigure(0, weight=1)
+        for ident, nome, _ in self.AREAS:
+            if ident in ("historico", "aparencia"):
+                continue
+            b = tk.Button(self.menu, text=nome.split("  ", 1)[-1], anchor="center", relief="flat",
+                          bd=0, padx=9, pady=8, cursor="hand2",
+                          command=lambda i=ident: self.mostrar_area(i))
+            coluna = len(self.botoes_area)
+            self.menu.grid_columnconfigure(coluna, weight=1, uniform="subaba")
+            b.grid(row=0, column=coluna, sticky="ew", padx=2)
+            self.botoes_area[ident] = b
+
     def mostrar_area(self, ident):
-        self.area_atual = ident
+        metodos = {i: m for i, _, m in self.AREAS}
+        if ident not in metodos:
+            return
+        if self.painel_config is None:
+            self.criar_painel_config()
+        self.pagina = ident if ident in ("historico", "aparencia") else "config"
+        if self.pagina == "config":
+            self.ultima_area_config = ident
+            self.menu.grid()
+        else:
+            self.menu.grid_remove()
         if ident not in self.paginas:
-            pagina = self.pintar(tk.Frame(self.conteudo, padx=20, pady=14), bg="fundo")
-            getattr(self, dict((i, m) for i, _, m in self.AREAS)[ident])(pagina)
-            pagina.grid(row=0, column=0, sticky="nsew")
+            pagina = PaginaRolavel(self, self.conteudo)
+            getattr(self, metodos[ident])(pagina.corpo)
+            pagina.vincular_roda()
             self.paginas[ident] = pagina
-        self.paginas[ident].tkraise()
+        if self.area_atual in self.paginas and self.area_atual != ident:
+            self.paginas[self.area_atual].grid_remove()
+        self.area_atual = ident
+        pagina = self.paginas[ident]
+        pagina.grid(row=0, column=0, sticky="nsew")
+        pagina.ajustar()
         self.pintar_config()
+        self.desenhar()
+
+    def sincronizar_painel_config(self):
+        """Mostra somente o painel ativo; o Canvas e os temas nunca saem da janela."""
+        painel = getattr(self, "painel_config", None)
+        if painel is None:
+            return
+        if self.pagina not in ("historico", "aparencia", "config") or self.sf < .3:
+            if self._pos_painel is not None:
+                painel.place_forget()
+                self._pos_painel = None
+            return
+        x, y = self.ponto(256, 193)
+        w, h = self.ponto(1382, 618)
+        pos = tuple(round(v) for v in (x, y, w, h))
+        # A coleta redesenha periodicamente; não reconstrua nem reposicione
+        # os widgets nativos a cada leitura quando a geometria não mudou.
+        if pos != self._pos_painel:
+            painel.place(x=pos[0], y=pos[1], width=pos[2], height=pos[3])
+            self._pos_painel = pos
 
     # ---------- cores ----------
     # Registra um widget para ser pintado com as cores do tema.
@@ -123,8 +213,6 @@ class JanelaAparencia:
 
     # Repinta a janela de configuracoes, sem recriar nada.
     def pintar_config(self):
-        self.janela_config.configure(bg=tema.FUNDO)
-        barra_de_titulo(self.janela_config)
         for widget, cores in self.pintados:
             widget.configure(**{p: tema.cor(c) for p, c in cores.items()})
         for ident, b in self.botoes_area.items():
@@ -212,6 +300,8 @@ class JanelaAparencia:
         menu.pack(anchor="w")
         self.marcar_opcao(pagina, "Medidores mudam de cor com o nível de uso", "nivel").pack(anchor="w", pady=(8, 0))
         self.marcar_opcao(pagina, "Mostrar gráficos nos quadros", "graficos").pack(anchor="w")
+        self.botao_leve(pagina, "Restaurar padrão",
+                        lambda: (tema.restaurar(), self.atualizar_aparencia())).pack(anchor="w", pady=(12, 4))
 
     def area_mostrar(self, pagina):
         self.titulo_config(pagina, "O que aparece no monitor e no balão")
@@ -237,8 +327,7 @@ class JanelaAparencia:
         self.titulo_config(pagina, "Balão sobre o jogo")
         self.deslizante(pagina, "Opacidade (%)", "opacidade", 30, 100)
         self.deslizante(pagina, "Tamanho da letra", "tamanho", 9, 24)
-        self.texto_config(pagina, "Use os botões no rodapé do monitor para mostrar o balão,\n"
-                          "escolher a tecla de atalho e o canto da tela.", "suave", 9).pack(fill="x", pady=8)
+        self.texto_config(pagina, "Use o botão abaixo para mostrar ou ocultar o balão sobre o jogo.", "suave", 9).pack(fill="x", pady=8)
         self.botao_leve(pagina, "Mostrar ou ocultar o balão", lambda: self.balao.alternar()).pack(anchor="w")
 
     # importado so aqui: enquanto a area nao e aberta, a limpeza nao ocupa memoria
@@ -314,7 +403,7 @@ class JanelaAparencia:
 
     # Abre a paleta de cores do Windows.
     def escolher_cor(self, chave):
-        cor = colorchooser.askcolor(tema.cor(chave), parent=self.janela_config, title=tema.ROTULOS[chave])[1]
+        cor = colorchooser.askcolor(tema.cor(chave), parent=self.raiz, title=tema.ROTULOS[chave])[1]
         if cor:
             tema.mudar_cor(chave, str(cor))
             self.atualizar_aparencia()

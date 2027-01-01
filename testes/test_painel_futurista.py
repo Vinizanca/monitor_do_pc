@@ -67,7 +67,9 @@ class PainelTeste(desenho.Desenho,ListaProcessos):
                     "top_ram":[{"nome":f"programa{i}","valor":512-i,"itens":[(i,512-i)]} for i in range(20)]}
         for i in range(90):
             self.registrar_series(dict(self.dados,fps=135+math.sin(i/3)*10))
-    def abrir_configuracoes(self,area): self.config_aberta=area
+    def abrir_configuracoes(self,area=None):
+        self.config_aberta=area or "mostrar"
+        self.ir_pagina(area if area in ("historico","aparencia") else "config")
     def atualizar_aparencia(self): self.desenhar()
 
 
@@ -86,7 +88,7 @@ class TestPainel(unittest.TestCase):
             tema.escolher(nome)
             for w,h in ((1672,941),(1440,810),(1120,680),(1920,1080)):
                 self.p.tela.w,self.p.tela.h=w,h
-                for pagina in ("monitor","graficos","processos"):
+                for pagina in ("monitor","graficos","processos","historico","aparencia","config"):
                     self.p.ir_pagina(pagina)
                     self.assertGreater(len(self.p.tela.itens),40)
                     # Todas as geometrias principais permanecem dentro do Canvas.
@@ -129,6 +131,12 @@ class TestPainel(unittest.TestCase):
         self.assertEqual(self.p.pagina,"processos")
         self.p.acao_em(100,300)()
         self.assertEqual(self.p.config_aberta,"historico")
+        self.assertEqual(self.p.pagina,"historico")
+        self.p.acao_em(100,360)()
+        self.assertEqual(self.p.pagina,"aparencia")
+        self.p.acao_em(100,420)()
+        self.assertEqual(self.p.pagina,"config")
+        self.assertEqual(self.p.config_aberta,"mostrar")
         self.p.acao_em(550,880)()
         self.assertEqual(tema.tema_atual,"Claro")
         self.p.acao_em(100,115)()
@@ -138,6 +146,16 @@ class TestPainel(unittest.TestCase):
         self.p.ir_pagina("processos")
         self.p.alternar_programa("top_cpu","programa0")
         self.assertIn("Processo 0",self.textos())
+    def test_abas_independentes_de_medicoes(self):
+        self.p.dados=None
+        for pagina,titulo in (("historico","Histórico"),("aparencia","Aparência"),("config","Configurações")):
+            self.p.ir_pagina(pagina)
+            self.assertIn(titulo,self.textos())
+            self.assertNotIn("Iniciando a coleta de dados…",self.textos())
+            self.assertFalse(self.p.vivos)
+            titulos=[kw for t,_,kw in self.p.tela.itens if t=="text" and kw["text"]==titulo]
+            self.assertEqual(len(titulos),2)  # navegação + cabeçalho
+            self.assertTrue(any(kw["font"][-1]=="bold" for kw in titulos))
     def test_funcoes_puras(self):
         self.assertEqual(desenho.memoria_gb("9,9 de 16,0 GB"),(9.9,16))
         self.assertEqual(desenho.memoria_gb(""),(None,None))

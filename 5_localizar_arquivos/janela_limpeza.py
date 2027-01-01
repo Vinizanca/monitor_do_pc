@@ -134,7 +134,7 @@ def _temporarios(app, quadro):
         texto = "Apagar os arquivos analisados? Eles não vão para a Lixeira."
         if analise.get("lixeira", ([], 0, 0))[1]:
             texto += "\n\nA Lixeira também será esvaziada."
-        if not messagebox.askyesno("Limpeza", texto, parent=app.janela_config, default="no"):
+        if not messagebox.askyesno("Limpeza", texto, parent=app.raiz, default="no"):
             return
         estado["analise"] = None
         ocupar(True, "Apagando...")
@@ -162,13 +162,13 @@ def _temporarios(app, quadro):
 
 def _sistema(app, quadro):
     def executar(acao, pergunta=None):
-        if pergunta and not messagebox.askyesno("Limpeza do sistema", pergunta, parent=app.janela_config,
+        if pergunta and not messagebox.askyesno("Limpeza do sistema", pergunta, parent=app.raiz,
                                                 default="no"):
             return
         try:
             acao()
         except (OSError, AttributeError) as e:
-            messagebox.showwarning("Limpeza do sistema", str(e), parent=app.janela_config)
+            messagebox.showwarning("Limpeza do sistema", str(e), parent=app.raiz)
 
     def bloco(titulo, texto, rotulo, acao):
         app.titulo_config(quadro, titulo)
@@ -232,7 +232,7 @@ def _inicializacao(app, quadro):
         try:
             limpeza.definir(item, not item["ativo"])
         except OSError as e:
-            messagebox.showwarning("Iniciar com o Windows", str(e), parent=app.janela_config)
+            messagebox.showwarning("Iniciar com o Windows", str(e), parent=app.raiz)
             return
         lista.delete(i)
         lista.insert(i, linha(item))
