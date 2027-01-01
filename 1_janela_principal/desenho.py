@@ -275,7 +275,8 @@ class Desenho:
     def desenhar_tudo(self):
         self.areas,self.acoes,self.quadros,self.vivos=[],[],{},{}
         self.sx=max(1,self.tela.winfo_width())/1672
-        self.sy=max(1,self.tela.winfo_height())/860
+        # os 44 px de baixo ficam livres para os botões do balão, que são widgets por cima da tela
+        self.sy=max(1,self.tela.winfo_height()-44)/838
         self.sf=min(self.sx,self.sy)
         # Evita desenhar em uma janela que ainda não recebeu seu tamanho.
         if self.sf<.3:
@@ -362,6 +363,7 @@ class Desenho:
 
     def painel_medidor(self,k,x,y,w,h,d):
         cor=tema.cor(k)
+        self.acao(x,y,w,h,lambda:self.abrir_aba("top_"+k))
         self.caixa(x,y,w,h,tema.CARTAO,misturar(tema.TRILHO,cor,.25))
         # Iluminação sutil no bordo e o traço vertical colorido do projeto.
         for j in range(12):
@@ -436,9 +438,7 @@ class Desenho:
         self.acao(x,y,w,50,lambda:self.ir_pagina("processos"))
         cpu=como_lista(d.get("top_cpu"))
         ram={p.get("nome","").casefold():p.get("valor") for p in como_lista(d.get("top_ram"))}
-        dados=cpu if tema.opcoes["abrir_cpu"] else []
-        if not dados and tema.opcoes["abrir_ram"]:
-            dados=como_lista(d.get("top_ram"))
+        dados=cpu or como_lista(d.get("top_ram"))
         cpu_map={p.get("nome","").casefold():p.get("valor") for p in cpu}
         inicio=self.rolagem["resumo"]=max(0,min(self.rolagem["resumo"],len(dados)-4))
         self.area_rolagem("resumo",x,y+43,w,h-43)
@@ -449,8 +449,8 @@ class Desenho:
             self.caixa(x+20,yy-13,27,27,misturar(tema.CARTAO,cor,.58),cor,r=7)
             self.txt(x+33.5,yy,nome[:1].upper(),17,tema.TITULO,True,"center")
             self.txt(x+60,yy,nome,16,tema.TEXTO,limite=w*.42)
-            self.txt(x+w*.69,yy,formato(cpu_map.get(nome.casefold()),"%",1) if tema.opcoes["abrir_cpu"] else "—",16,tema.TEXTO,True,"e")
-            self.txt(x+w-55,yy,formato(ram.get(nome.casefold())," MB") if tema.opcoes["abrir_ram"] else "—",15,tema.SUAVE,ancora="e")
+            self.txt(x+w*.69,yy,formato(cpu_map.get(nome.casefold()),"%",1),16,tema.TEXTO,True,"e")
+            self.txt(x+w-55,yy,formato(ram.get(nome.casefold())," MB"),15,tema.SUAVE,ancora="e")
             self.abrir_programa(x+17,yy-16,w-35,32,nome)
             if j<3:
                 self.linha(x+17,yy+18,x+w-17,yy+18,cor=misturar(tema.CARTAO,tema.TRILHO,.45))
@@ -496,9 +496,8 @@ class Desenho:
             itens.append(("CPU",d.get("temp_cpu"),tema.CPU))
         if tema.visivel("monitor","temp_gpu"):
             itens.append(("GPU",d.get("temp_gpu"),tema.GPU))
-            # O coletor atual não mede a placa-mãe; se houver hotspot, não o confunde com ela.
-            itens.append(("Hot spot" if d.get("temp_hotspot") is not None else "Placa Mãe",
-                          d.get("temp_hotspot") if d.get("temp_hotspot") is not None else None,tema.RAM))
+            if d.get("temp_hotspot") is not None:
+                itens.append(("Hot spot",d.get("temp_hotspot"),tema.RAM))
         if not itens:
             self.txt(x+19,y+79,"Temperaturas ocultas",16,tema.SUAVE)
         for j,(label,v,cor) in enumerate(itens):
@@ -561,44 +560,61 @@ class Desenho:
             self.txt(246,833,self.aviso_log,12,tema.AMARELO,limite=1390)
 
     def pagina_processos(self,d):
-        self.boas_vindas("Processos","Veja os programas, expanda os processos e localize seus arquivos.")
+        self.boas_vindas("Processos","Escolha uma aba, expanda os processos e localize seus arquivos.")
         if not tema.visivel("monitor","processos"):
             self.caixa(246,183,1402,638)
             self.txt(947,480,"A lista de processos está oculta.",22,tema.SUAVE,ancora="center")
             self.acao(246,183,1402,638,lambda:self.abrir_configuracoes("mostrar"))
             return
-        for i,(chave,titulo,fmt,opcao) in enumerate(LISTAS):
-            x=246+i*711
-            y,w,h=183,691,638
-            aberta=tema.opcoes[opcao]
-            self.caixa(x,y,w,h)
-            self.icone("lista",x+20,y+17,26,tema.AZUL)
-            self.txt(x+57,y+30,titulo,19,tema.TITULO,True,limite=w-100)
-            self.txt(x+w-24,y+30,"▼" if aberta else "▶",18,tema.SUAVE,ancora="e")
-            self.acao(x,y,w,54,lambda o=opcao:self.alternar_lista(o))
-            if not aberta:
-                self.txt(x+24,y+80,"Lista recolhida · clique no título para exibir",15,tema.SUAVE)
-                continue
-            linhas=montar_linhas(como_lista(d.get(chave)),self.abertos[chave])
-            cabem=13
-            inicio=self.rolagem[chave]=max(0,min(self.rolagem[chave],len(linhas)-cabem))
-            self.area_rolagem(chave,x,y+55,w,h-55)
-            for j,(tipo,nome,v,extra,expandido) in enumerate(linhas[inicio:inicio+cabem]):
-                yy=y+81+j*40
-                if tipo=="processo":
-                    self.txt(x+62,yy,f"Processo {extra}",16,tema.SUAVE)
-                else:
-                    if extra>1:
-                        self.txt(x+25,yy,"▼" if expandido else "▶",16,tema.SUAVE)
-                        self.acao(x+10,yy-17,42,34,lambda c=chave,n=nome:self.alternar_programa(c,n))
-                    self.txt(x+58,yy,nome+(f" ({extra})" if extra>1 else ""),17,tema.TEXTO,limite=w-220)
-                    self.abrir_programa(x+54,yy-17,w-90,34,nome)
-                self.txt(x+w-32,yy,fmt.format(v),17,tema.TEXTO,True,"e")
-                self.linha(x+18,yy+19,x+w-18,yy+19,cor=misturar(tema.CARTAO,tema.TRILHO,.6))
-            if not linhas:
-                self.txt(x+25,y+80,"Sem processos disponíveis",17,tema.SUAVE)
-            self.scrollbar(x+w-15,y+60,520,inicio,len(linhas),cabem)
-            self.txt(x+22,y+h-18,"Role para ver todos · clique no nome para localizar",15,tema.SUAVE)
+        escolhida=tema.opcoes["aba"]
+        cores={"cpu":tema.CPU,"ram":tema.RAM,"gpu":tema.GPU,"vram":tema.AZUL}
+        # Abas à esquerda, cada uma com o total da medição.
+        for i,(chave,aba,_,_,medida,formato_total) in enumerate(LISTAS):
+            y=183+i*162
+            ativa=chave==escolhida
+            cor=cores[medida]
+            fundo=misturar(tema.CARTAO,cor,.22) if ativa else tema.CARTAO
+            self.caixa(246,y,330,152,fundo,cor if ativa else tema.TRILHO)
+            self.ret(249,y+16,4,120,cor)
+            self.txt(274,y+36,aba,20,tema.TITULO,True,limite=280)
+            total=d.get(medida)
+            self.txt(274,y+92,"—" if total is None else formato_total.format(total),44,tema.TEXTO,True)
+            self.txt(274,y+130,"Em uso agora",14,tema.SUAVE)
+            self.acao(246,y,330,152,lambda c=chave:self.escolher_aba(c))
+        # Programas da aba escolhida à direita.
+        chave,_,titulo,fmt,_,_=next(item for item in LISTAS if item[0]==escolhida)
+        x,y,w,h=598,183,1050,638
+        self.caixa(x,y,w,h)
+        self.icone("lista",x+20,y+17,26,tema.AZUL)
+        self.txt(x+57,y+30,titulo,19,tema.TITULO,True,limite=w-300)
+        programas=como_lista(d.get(chave))
+        total=sum(len(p.get("itens") or [1]) for p in programas)
+        if total:
+            self.txt(x+w-24,y+30,f"{total} processos",15,tema.SUAVE,ancora="e")
+        linhas=montar_linhas(programas,self.abertos[chave])
+        cabem=13
+        inicio=self.rolagem[chave]=max(0,min(self.rolagem[chave],len(linhas)-cabem))
+        self.area_rolagem(chave,x,y+55,w,h-55)
+        for j,(tipo,nome,v,extra,expandido) in enumerate(linhas[inicio:inicio+cabem]):
+            yy=y+81+j*40
+            if tipo=="processo":
+                self.txt(x+62,yy,f"Processo {extra}",16,tema.SUAVE)
+            else:
+                if extra>1:
+                    self.txt(x+25,yy,"▼" if expandido else "▶",16,tema.SUAVE)
+                    self.acao(x+10,yy-17,42,34,lambda c=chave,n=nome:self.alternar_programa(c,n))
+                self.txt(x+58,yy,nome+(f" ({extra})" if extra>1 else ""),17,tema.TEXTO,limite=w-220)
+                self.abrir_programa(x+54,yy-17,w-90,34,nome)
+            self.txt(x+w-32,yy,fmt.format(v),17,tema.TEXTO,True,"e")
+            self.linha(x+18,yy+19,x+w-18,yy+19,cor=misturar(tema.CARTAO,tema.TRILHO,.6))
+        if not linhas:
+            vazio="Sem processos disponíveis"
+            if chave in ("top_gpu","top_vram"):
+                vazio=("O Windows não informou o uso por programa." if d.get("sem_gpu")
+                       else "Medindo…" if d.get(chave) is None else "Nenhum programa usando agora.")
+            self.txt(x+25,y+80,vazio,17,tema.SUAVE)
+        self.scrollbar(x+w-15,y+60,520,inicio,len(linhas),cabem)
+        self.txt(x+22,y+h-18,"Role para ver todos · clique no nome para localizar",15,tema.SUAVE)
 
     def pagina_graficos(self,d):
         self.boas_vindas("Gráficos","Acompanhe as medições detalhadas da sessão atual.")

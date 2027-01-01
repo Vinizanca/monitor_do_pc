@@ -1,10 +1,14 @@
 # ======================================================================
-# LISTAS DE PROGRAMAS: todos os processos, com rolagem e setinhas para abrir e esconder.
+# LISTAS DE PROGRAMAS: abas de processador, memoria e placa de video; todos os processos, com rolagem e setinhas para abrir e esconder.
 # ======================================================================
 import tema
 
-LISTAS = (("top_cpu", "Programas que mais usam o processador", "{:.1f}%", "abrir_cpu"),
-          ("top_ram", "Programas que mais usam memória", "{:.0f} MB", "abrir_ram"))
+# (chave, nome da aba, titulo da lista, formato, medida total mostrada na aba, formato do total)
+LISTAS = (("top_cpu", "Processador", "Programas que mais usam o processador", "{:.1f}%", "cpu", "{:.0f}%"),
+          ("top_ram", "Memória RAM", "Programas que mais usam memória", "{:.0f} MB", "ram", "{:.0f}%"),
+          ("top_gpu", "Placa de vídeo", "Programas que mais usam a placa de vídeo", "{:.1f}%", "gpu", "{:.0f}%"),
+          ("top_vram", "Memória dedicada", "Programas que mais usam memória de vídeo", "{:.0f} MB", "vram",
+           "{:.1f} GB"))
 
 
 # transforma os programas em linhas; os abertos ganham uma linha para cada processo
@@ -19,7 +23,7 @@ def montar_linhas(programas, abertos):
     return linhas
 
 
-# Parte do Monitor que desenha as duas listas e responde a cliques e a rodinha do mouse.
+# Parte do Monitor que guarda o estado das listas e responde a cliques e a rodinha do mouse.
 class ListaProcessos:
     # Guarda o que esta aberto e a posicao da rolagem de cada lista.
     def iniciar_listas(self):
@@ -45,11 +49,17 @@ class ListaProcessos:
                 self.rolagem[chave] = max(0, self.rolagem[chave] + (-3 if sobe else 3))
                 self.desenhar()
 
-    # Mostra ou esconde uma lista inteira (a escolha fica salva).
-    def alternar_lista(self, opcao):
-        tema.opcoes[opcao] = not tema.opcoes[opcao]
+    # Abre a aba clicada (a escolha fica salva).
+    def escolher_aba(self, chave):
+        tema.opcoes["aba"] = chave
         tema.salvar(self.arquivo_aparencia)
         self.desenhar()
+
+    # Abre a pagina de processos ja na aba pedida.
+    def abrir_aba(self, chave):
+        tema.opcoes["aba"] = chave
+        tema.salvar(self.arquivo_aparencia)
+        self.ir_pagina("processos")
 
     # Mostra ou esconde os processos de um programa.
     def alternar_programa(self, chave, nome):

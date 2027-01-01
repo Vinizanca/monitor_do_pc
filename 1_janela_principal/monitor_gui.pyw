@@ -142,7 +142,11 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
                          ("System", .9, 1)] + [(f"servico{i}", .1, 1) for i in range(1, 31)]],
             "top_ram": [{"nome": n, "valor": v, "itens": [(1000 + k, v / q) for k in range(q)]} for n, v, q in
                         [("cs2", 3900, 1), ("brave", 1377, 13), ("Malwarebytes", 427, 2), ("explorer", 281, 1),
-                         ("Discord", 260, 6)] + [(f"servico{i}", 12, 1) for i in range(1, 31)]]})
+                         ("Discord", 260, 6)] + [(f"servico{i}", 12, 1) for i in range(1, 31)]],
+            "top_gpu": [{"nome": n, "valor": v, "itens": [(1000, v)]} for n, v in
+                        [("cs2", 78.0), ("dwm", 3.1), ("brave", 0.8)]],
+            "top_vram": [{"nome": n, "valor": v, "itens": [(1000, v)]} for n, v in
+                         [("cs2", 3400), ("dwm", 420), ("brave", 260), ("Discord", 90)]]})
         self.raiz.after(1000, self.simular)
 
     # Quatro vezes por segundo: recebe as leituras novas, atualiza estatisticas e grava o historico.
@@ -176,6 +180,7 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
         if self.coletor:  # sem janela nem balao visiveis, mede com menos frequencia
             self.coletor.economia = minimizado and not self.balao.visivel
             self.coletor.listas = not minimizado and tema.visivel("monitor", "processos")
+            self.coletor.aba = tema.opcoes["aba"] if self.pagina == "processos" else ""
         # minimizado nao desenha; ao voltar, redesenha na hora
         if not minimizado and (mudou or self.estava_minimizado):
             self.desenhar()

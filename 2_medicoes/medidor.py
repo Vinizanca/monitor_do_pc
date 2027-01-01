@@ -98,6 +98,35 @@ def resumir_processos(itens, anteriores, segundos, nucleos, meu_pid, detalhado=T
     return todos(cpu, partes_cpu), todos(ram, partes_ram), proprio, atuais
 
 
+# Uso da placa de video e memoria dedicada de cada programa.
+def resumir_gpu(itens, motores, dedicada):
+    """motores e dedicada vem dos contadores do Windows, com o numero do processo no nome ("pid_123_...").
+    Cada processo vale o motor mais ocupado dele, como no Gerenciador de Tarefas."""
+    def por_pid(valores, juntar):
+        achados = {}
+        for instancia, valor in valores.items():
+            pid = re.match(r"pid_(\d+)_", instancia)
+            if pid:
+                n = int(pid.group(1))
+                achados[n] = juntar(achados.get(n, 0), valor)
+        return achados
+
+    nomes = {item[0]: item[3] for item in itens}
+
+    def programas(valores, minimo, teto):
+        partes = collections.defaultdict(list)
+        for pid, valor in valores.items():
+            if pid in nomes and valor >= minimo:
+                partes[nomes[pid]].append((pid, valor))
+        lista = [{"nome": n, "valor": min(teto, sum(v for _, v in p)), "itens": sorted(p, key=lambda x: -x[1])}
+                 for n, p in partes.items()]
+        return sorted(lista, key=lambda x: (-round(x["valor"], 1), x["nome"].lower()))
+
+    uso = por_pid(motores, max)
+    memoria_video = {pid: v / MB for pid, v in por_pid(dedicada, lambda a, b: a + b).items()}
+    return programas(uso, 0.05, 100.0), programas(memoria_video, 1, float("inf"))
+
+
 # Calcula o uso total do processador.
 def uso_total(anterior, atual):
     """CPU total a partir de (ocioso, nucleo incluindo ocioso, usuario)."""
@@ -197,6 +226,7 @@ class Coletor(threading.Thread):
         self.entregar, self.precisa_gpu = entregar, precisa_gpu
         self.economia = False
         self.listas = True  # False quando as listas de programas nao estao na tela
+        self.aba = "top_cpu"  # aba aberta; a placa de video so e medida por programa nas abas dela
         self.parada = threading.Event()
         self.nucleos = os.cpu_count() or 1
         self.buffer = None
@@ -204,6 +234,9 @@ class Coletor(threading.Thread):
     # Pede para o coletor terminar.
     def parar(self):
         self.parada.set()
+
+    def quer_gpu(self):
+        return self.listas and self.aba in ("top_gpu", "top_vram")
 
     # Roda o ciclo e mostra na janela qualquer erro.
     def run(self):
@@ -229,6 +262,13 @@ class Coletor(threading.Thread):
         anteriores, momento_proc, proximo_proc = {}, 0.0, 0.0
         top_cpu, top_ram, proprio = [], [], None
         detalhado = True  # como as listas foram montadas na ultima vez
+        por_programa, sem_gpu, top_gpu, top_vram = None, False, None, None
+
+        # a tela precisa de algo que ainda nao foi medido? (espera 1 s para nao fazer amostra curta demais)
+        def falta_medir():
+            pedido = (self.listas and not detalhado) or (self.quer_gpu() and por_programa is None and not sem_gpu)
+            return pedido and time.monotonic() - momento_proc >= 1
+
         antes = tempos_do_sistema()
         self.parada.wait(0.5)
         while not self.parada.is_set():
@@ -264,8 +304,10 @@ class Coletor(threading.Thread):
                     vram = max(usados.values()) / GB if usados else None
 
             # lista de programas a cada 3 s, ou na hora em que as listas voltam para a tela
-            voltou = self.listas and not detalhado and inicio - momento_proc >= 1  # evita amostra curta demais
-            if inicio >= proximo_proc or voltou:
+            if not self.quer_gpu() and por_programa:  # saiu da aba: para de medir
+                por_programa.fechar()
+                por_programa, top_gpu, top_vram = None, None, None
+            if inicio >= proximo_proc or falta_medir():
                 try:
                     itens, self.buffer = lista_de_processos(self.buffer)
                     segundos = inicio - momento_proc
@@ -276,19 +318,31 @@ class Coletor(threading.Thread):
                         top_cpu, proprio = tc, meu
                     top_ram, anteriores, momento_proc = tr, anteriores_novos, inicio
                     proximo_proc = inicio + (2.9 if top_cpu else 0.9)
+                    if self.quer_gpu() and not sem_gpu:
+                        if por_programa is None:
+                            try:
+                                por_programa = Contadores({"uso": r"\GPU Engine(*)\Utilization Percentage",
+                                                           "vram": r"\GPU Process Memory(*)\Dedicated Usage"})
+                                proximo_proc = inicio + 0.9  # o uso so sai na segunda amostra
+                            except OSError:
+                                sem_gpu = True
+                        elif por_programa.coletar():
+                            top_gpu, top_vram = resumir_gpu(itens, por_programa.valores("uso"),
+                                                            por_programa.valores("vram"))
                 except OSError:
                     detalhado = self.listas  # evita repetir a tentativa a cada segundo
                     proximo_proc = inicio + 5
 
             self.entregar({"cpu": cpu, "ram": ram, "ram_texto": ram_texto, "gpu": gpu, "vram": vram,
                            "down": down, "up": up, "discos": discos, "top_cpu": top_cpu,
-                           "top_ram": top_ram, "proprio": proprio})
+                           "top_ram": top_ram, "top_gpu": top_gpu, "top_vram": top_vram, "sem_gpu": sem_gpu,
+                           "proprio": proprio})
             # espera em passos curtos, para voltar rapido ao abrir a janela ou o balao
             while not self.parada.is_set():
                 falta = (3.0 if self.economia else 1.0) - (time.monotonic() - inicio)
-                if falta <= 0 or (self.listas and not detalhado and time.monotonic() - momento_proc >= 1):
+                if falta <= 0 or falta_medir():
                     break
                 self.parada.wait(min(falta, 0.25))
-        for c in (gerais, video):
+        for c in (gerais, video, por_programa):
             if c:
                 c.fechar()

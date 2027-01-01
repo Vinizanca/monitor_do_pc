@@ -46,7 +46,7 @@ ITENS = {
     "espaco": ("Espaço livre nos discos", True, False), "processos": ("Programas que mais consomem", True, False),
 }
 # guarda o que esta ESCONDIDO: assim um medidor novo ja aparece para quem atualizar
-OPCOES = {"nivel": True, "graficos": True, "fonte": "Segoe UI", "abrir_cpu": True, "abrir_ram": True,
+OPCOES = {"nivel": True, "graficos": True, "fonte": "Segoe UI", "aba": "top_cpu",
           "opacidade": 85, "tamanho": 12, "ocultos_monitor": [], "ocultos_balao": ["rede"],
           "alerta": True, "alerta_som": True, "limite_cpu": 85, "limite_gpu": 85,
           "relatorio": True, "avisar_atualizacao": True}
@@ -88,6 +88,8 @@ def carregar(arquivo):
     opcoes = {k: outras[k] if type(outras.get(k)) is type(v) else v for k, v in OPCOES.items()}
     if opcoes["fonte"] not in FONTES:
         opcoes["fonte"] = OPCOES["fonte"]
+    if opcoes["aba"] not in ("top_cpu", "top_ram", "top_gpu", "top_vram"):
+        opcoes["aba"] = OPCOES["aba"]
     opcoes["opacidade"] = max(30, min(100, opcoes["opacidade"]))
     opcoes["tamanho"] = max(9, min(24, opcoes["tamanho"]))
     opcoes["limite_cpu"] = max(60, min(100, opcoes["limite_cpu"]))

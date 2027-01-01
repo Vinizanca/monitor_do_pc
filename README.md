@@ -33,7 +33,7 @@ LibreHardwareMonitor (MPL 2.0) e PawnIO.
 | | tela.py | Reaproveita o desenho anterior e altera só o que mudou |
 | | tema.py | Cores e classificação (Tranquilo, Alto, Muito alto) |
 | | configuracao.py | Pastas do programa, histórico e dados |
-| | lista_processos.py | Listas com todos os programas, rolagem e setas |
+| | lista_processos.py | Abas de processador, RAM, placa de vídeo e memória dedicada, com todos os programas |
 | | atualizar.py | Botão "Atualizar": informa a suspensão temporária do atualizador |
 | | janela_graficos.py | Gráficos do histórico |
 | | relatorio.py | Janela do resumo da partida |
