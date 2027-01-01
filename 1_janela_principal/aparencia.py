@@ -149,7 +149,7 @@ class JanelaAparencia:
         self.conteudo.grid_rowconfigure(0, weight=1)
         self.conteudo.grid_columnconfigure(0, weight=1)
         for ident, nome, _ in self.AREAS:
-            if ident in ("historico", "aparencia"):
+            if ident in ("historico", "aparencia", "limpeza"):
                 continue
             b = tk.Button(self.menu, text=nome.split("  ", 1)[-1], anchor="center", relief="flat",
                           bd=0, padx=9, pady=8, cursor="hand2",
@@ -165,7 +165,7 @@ class JanelaAparencia:
             return
         if self.painel_config is None:
             self.criar_painel_config()
-        self.pagina = ident if ident in ("historico", "aparencia") else "config"
+        self.pagina = ident if ident in ("historico", "aparencia", "limpeza") else "config"
         if self.pagina == "config":
             self.ultima_area_config = ident
             self.menu.grid()
@@ -190,7 +190,7 @@ class JanelaAparencia:
         painel = getattr(self, "painel_config", None)
         if painel is None:
             return
-        if self.pagina not in ("historico", "aparencia", "config") or self.sf < .3:
+        if self.pagina not in ("historico", "aparencia", "limpeza", "config") or self.sf < .3:
             if self._pos_painel is not None:
                 painel.place_forget()
                 self._pos_painel = None
