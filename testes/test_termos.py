@@ -14,7 +14,7 @@ class TestTermos(unittest.TestCase):
         self.assertTrue(uso.startswith("TERMOS DE USO"))
         self.assertTrue(aviso.startswith("AVISO DE PRIVACIDADE"))
         for documento in (uso, aviso):
-            self.assertIn("Versão 1.7", documento)
+            self.assertIn("Versão 1.8", documento)
             self.assertIn("teste@example.invalid", documento)
         self.assertEqual(termos.texto("Responsável Teste", "teste@example.invalid"), uso + "\n" + aviso)
 

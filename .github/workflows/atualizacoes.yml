@@ -1,0 +1,105 @@
+name: Publicar atualização autenticada
+on:
+  push:
+    branches: [main]
+    paths:
+      - '1_janela_principal/**'
+      - '2_medicoes/**'
+      - '3_balao_flutuante/**'
+      - '4_historico/**'
+      - '5_localizar_arquivos/**'
+      - '6_instalador/**'
+      - '7_gerar_exe/gerar_atualizacao.py'
+      - '.github/workflows/atualizacoes.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: monitor-atualizacao-main
+  cancel-in-progress: false
+jobs:
+  verificar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13'
+      - run: python -m compileall -q 1_janela_principal 2_medicoes 3_balao_flutuante 4_historico 5_localizar_arquivos 6_instalador 7_gerar_exe
+      - run: python -m unittest discover -s testes -p "test_*.py" -v
+      - run: python testes/smoke_painel_windows.py
+      - run: python testes/smoke_termos_windows.py
+  publicar:
+    needs: verificar
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    environment: monitor-update
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13'
+      - name: Gerar pacote de código
+        run: python 7_gerar_exe/gerar_atualizacao.py saida-update
+      - name: Assinar o manifesto
+        id: assinatura
+        shell: powershell
+        env:
+          MONITOR_UPDATE_RSA_XML: ${{ secrets.MONITOR_UPDATE_RSA_XML }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:MONITOR_UPDATE_RSA_XML)) {
+            Write-Host 'Canal aguardando chave de publicação. Nenhum pacote será publicado.'
+            Add-Content -Path $env:GITHUB_OUTPUT -Value 'assinado=false'
+            exit 0
+          }
+          $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider
+          $rsa.PersistKeyInCsp = $false
+          try {
+            $rsa.FromXmlString($env:MONITOR_UPDATE_RSA_XML)
+            if ($rsa.KeySize -ne 3072 -or $rsa.PublicOnly) { throw 'Chave de publicação inválida' }
+            $manifesto = [IO.File]::ReadAllBytes((Resolve-Path 'saida-update/manifesto.json'))
+            $sig = $rsa.SignData($manifesto, 'SHA256')
+            if (-not $rsa.VerifyData($manifesto, 'SHA256', $sig)) { throw 'Falha de assinatura' }
+            [IO.File]::WriteAllBytes((Join-Path (Resolve-Path 'saida-update') 'manifesto.sig'), $sig)
+            Add-Content -Path $env:GITHUB_OUTPUT -Value 'assinado=true'
+          } finally {
+            $rsa.Dispose()
+          }
+      - name: Publicar atualização assinada (sem instalador)
+        if: steps.assinatura.outputs.assinado == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Publicação confinada ao repositório e à referência main.
+          $repo = 'Vinizanca/monitor_do_pc'
+          $tag = 'monitor-update'
+          gh release view $tag --repo $repo --json tagName 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --repo $repo --target $env:GITHUB_SHA --prerelease --title 'Monitor do PC — atualizações de teste' --notes 'Canal autenticado. O aplicativo verifica a assinatura e solicita confirmação antes de aplicar.'
+            if ($LASTEXITCODE -ne 0) { throw 'Não foi possível criar o canal' }
+          } else {
+            # Não sobrescreve uma revisão mais recente.
+            $antigo = Join-Path $env:RUNNER_TEMP 'manifesto-anterior.json'
+            gh release download $tag --repo $repo --pattern manifesto.json --output $antigo --clobber
+            if ($LASTEXITCODE -eq 0) {
+              $m = Get-Content $antigo -Raw | ConvertFrom-Json
+              if ([long]$m.sequencia -ge [long]$env:GITHUB_RUN_NUMBER) { throw 'Publicação regressiva bloqueada' }
+            }
+          }
+          # O manifesto é publicado por último; clientes rejeitam conjunto incompleto.
+          foreach ($arquivo in @('monitor-update.zip','manifesto.sig','manifesto.json')) {
+            gh release upload $tag "saida-update/$arquivo" --repo $repo --clobber
+            if ($LASTEXITCODE -ne 0) { throw 'Falha no envio do pacote' }
+          }

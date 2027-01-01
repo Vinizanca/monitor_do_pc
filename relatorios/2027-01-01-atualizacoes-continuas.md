@@ -1,0 +1,10 @@
+# Canal de atualizações contínuas — 01/01/2027
+
+## Implementação de teste
+- O atualizador só consulta GitHub quando existe uma chave pública de confiança instalada fora de app; modo demo, portátil e instalações sem chave permanecem desativados.
+- Manifesto RSA-3072/SHA-256 verificado pelo Windows CNG, pacote conferido por tamanho e SHA-256, versão monotônica e expiração; scripts e dois documentos em ZIP restrito (sem executáveis, runtime ou drivers). A confirmação do usuário vincula o hash do manifesto. Auxiliar local aguarda o encerramento normal e revalida tudo antes da troca; rollback em falhas recuperáveis. Histórico e configurações não são copiados nem enviados. Termos 1.8 explicam a consulta; o aceite é solicitado se os documentos mudarem.
+- GitHub Actions em main, testes Windows obrigatórios antes de assinar e publicar. Secrets no ambiente monitor-update (a ser configurado pelo responsável com restrição à branch main). Sem a chave privada, a publicação é omitida. As atualizações não são instaladas silenciosamente.
+- Patch único configurado pelo responsável no próprio computador; gera chave local via Windows/.NET e envia somente a chave privada ao ambiente restrito por GH CLI, enquanto a pública fica na instalação. Sem reutilizar ou substituir chave existente.
+
+## Limitações e etapas de ativação
+31 testes locais (30 aprovados e um teste CNG reservado ao Windows). O CI deve validar a assinatura real de teste antes da integração. Ainda não existe chave de produção configurada: não publicar como versão estável até testar a atualização de ponta a ponta no computador do responsável. A assinatura não protege contra alguém com poder de modificar workflows autorizados e obter/usar a chave; proteção da main, 2FA, restrição de colaboradores e ambiente de assinatura são essenciais. O acesso atual não permite confirmar as regras clássicas de proteção da main. Em interrupção brusca pode ser necessário restaurar backup manualmente. O pacote não altera Python, PresentMon, drivers ou a instalação administrativa. Requer GH CLI somente na configuração inicial, e não no uso diário.
