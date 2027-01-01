@@ -52,6 +52,18 @@ def instalar_patch():
                                          creationflags=subprocess.CREATE_NO_WINDOW, text=True).strip()
     if identidade.casefold() != "vinizanca":
         raise RuntimeError("O GitHub CLI deve estar conectado à conta Vinizanca.")
+    def api(sufixo):
+        return json.loads(subprocess.check_output([gh, "api", f"repos/{REPO}/{sufixo}"], env=env,
+                                                   creationflags=subprocess.CREATE_NO_WINDOW, text=True))
+    if not api("branches/main").get("protected"):
+        raise RuntimeError("Proteja a branch main e exija os testes antes de configurar a chave.")
+    ambiente = api("environments/monitor-update")
+    politica = ambiente.get("deployment_branch_policy") or {}
+    restricoes = api("environments/monitor-update/deployment-branch-policies")
+    regras = restricoes.get("branch_policies", [])
+    if (not politica.get("custom_branch_policies") or politica.get("protected_branches")
+            or len(regras) != 1 or regras[0].get("name") != "main" or regras[0].get("type") != "branch"):
+        raise RuntimeError("Restrinja o ambiente monitor-update exclusivamente à branch main, sem tags.")
     segredos = subprocess.check_output([gh, "secret", "list", "--repo", REPO, "--env", "monitor-update", "--json", "name"],
                                        env=env, creationflags=subprocess.CREATE_NO_WINDOW, text=True)
     if any(s["name"] == "MONITOR_UPDATE_RSA_XML" for s in json.loads(segredos)):
