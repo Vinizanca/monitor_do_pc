@@ -40,7 +40,63 @@ class RelatorioPartida:
                   padx=12).pack(anchor="e", pady=(12, 0))
 
     # Area "Partidas" das Configuracoes.
+    def rede_gamer(self, pagina):
+        import winreg as reg
+        caminho = r"Software\ModoGamerRede"
+        self.titulo_config(pagina, "Modo Gamer de rede")
+        var = tk.BooleanVar(pagina)
+        estado = self.texto_config(pagina, "", "titulo", 10, True)
+        def atualizar():
+            try:
+                with reg.OpenKey(reg.HKEY_CURRENT_USER, caminho) as k:
+                    auto = bool(reg.QueryValueEx(k, "Auto")[0])
+                with reg.OpenKey(reg.HKEY_LOCAL_MACHINE, caminho) as k:
+                    ativo = bool(reg.QueryValueEx(k, "Active")[0])
+                    status = reg.QueryValueEx(k, "Status")[0]
+                var.set(auto)
+                caixa.config(state="normal")
+                if status not in ("AutoGame=True", "AutoGame=False"):
+                    msg = "Falha na automação. Verifique a tarefa ModoGamerRede."
+                elif ativo:
+                    msg = "Em jogo · limite de 10% ativo" if auto else "Restaurando o limite anterior…"
+                else:
+                    msg = "Aguardando jogo compatível" if auto else "Desligado · sem limite adicional"
+            except OSError:
+                msg = "Automação indisponível neste computador"
+                caixa.config(state="disabled")
+            estado.config(text=msg)
+
+        def alternar():
+            try:
+                with reg.OpenKey(reg.HKEY_CURRENT_USER, caminho, 0, reg.KEY_SET_VALUE) as k:
+                    reg.SetValueEx(k, "Auto", 0, reg.REG_DWORD, int(var.get()))
+            except OSError:
+                from tkinter import messagebox
+                messagebox.showerror("Modo Gamer", "Não foi possível salvar a preferência.", parent=pagina)
+            atualizar()
+
+        caixa = tk.Checkbutton(pagina, text="Ativar automaticamente ao abrir um jogo", variable=var,
+                               command=alternar, font=(tema.FONTE, 10), bd=0, highlightthickness=0)
+        self.pintar(caixa, bg="fundo", fg="texto", activebackground="fundo",
+                    activeforeground="texto", selectcolor="cartao")
+        caixa.pack(anchor="w")
+        estado.pack(fill="x", pady=(5, 2))
+        ajuda = self.texto_config(pagina,
+            "Durante o jogo, a Otimização de Entrega do Windows usa até 10% da banda disponível para downloads em segundo plano. Steam, Epic e navegador ficam livres. A mudança leva até 10 segundos.",
+            "suave", 9, wraplength=500)
+        ajuda.pack(fill="x", pady=(0, 10))
+        ajuda.bind("<Configure>", lambda e: ajuda.configure(wraplength=max(100, e.width-8)))
+        def acompanhar():
+            if pagina.winfo_ismapped():
+                atualizar()
+            pagina.after(2000, acompanhar)
+        pagina.bind("<Map>", lambda e: atualizar(), add="+")
+        atualizar()
+        pagina.after(2000, acompanhar)
+
+
     def area_partidas(self, pagina):
+        self.rede_gamer(pagina)
         self.titulo_config(pagina, "Relatório das partidas")
         self.marcar_opcao(pagina, "Mostrar o resumo quando o jogo fechar", "relatorio").pack(anchor="w")
         self.texto_config(pagina, "Vale para jogos em tela cheia (ou janela sem bordas) abertos por 2 minutos ou mais.",
@@ -70,3 +126,4 @@ class RelatorioPartida:
         lista.bind("<<ListboxSelect>>", mostrar)
         self.ao_pintar.append(preencher)
         mostrar()
+
