@@ -48,6 +48,26 @@ class AtualizacaoManual(unittest.TestCase):
     def atualizar(self, aceite=True, ciencia=True):
         return motor.atualizar_instalacao(aceite, ciencia, lambda x: None, lambda i, n: None)
 
+    def test_gamer_opcional_na_atualizacao(self):
+        with patch.object(motor.modo_gamer, "dono_local", return_value=False), \
+                patch.object(motor, "_administrar_gamer") as configurar:
+            self.atualizar()
+            configurar.assert_not_called()
+            avisos = motor.atualizar_instalacao(True, True, lambda x: None, lambda i, n: None,
+                                              adicionar_gamer=True)
+            self.assertEqual(avisos, [])
+            configurar.assert_called_once_with(False)
+            self.assertIn("gamer", json.loads((self.inst / "instalado.json").read_text())["componentes"])
+
+    def test_gamer_cancelado_nao_impede_atualizacao(self):
+        with patch.object(motor.modo_gamer, "dono_local", return_value=False), \
+                patch.object(motor, "_administrar_gamer", side_effect=RuntimeError("cancelado")):
+            avisos = motor.atualizar_instalacao(True, True, lambda x: None, lambda i, n: None,
+                                              adicionar_gamer=True)
+            self.assertIn("cancelado", avisos[0])
+            self.assertEqual((self.inst / "app/monitor_gui.pyw").read_text(), "novo")
+            self.assertNotIn("gamer", json.loads((self.inst / "instalado.json").read_text())["componentes"])
+
     def test_detecta_instalacao_real(self):
         self.assertTrue(motor.instalacao_existente())
         (self.inst / "runtime/MonitorPC.exe").unlink()

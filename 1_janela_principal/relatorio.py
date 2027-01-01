@@ -55,14 +55,16 @@ class RelatorioPartida:
                     status = reg.QueryValueEx(k, "Status")[0]
                 var.set(auto)
                 caixa.config(state="normal")
-                if status not in ("AutoGame=True", "AutoGame=False"):
+                if status == "CustomLimit":
+                    msg = "Limite personalizado do Windows preservado"
+                elif status not in ("AutoGame=True", "AutoGame=False"):
                     msg = "Falha na automação. Verifique a tarefa ModoGamerRede."
                 elif ativo:
                     msg = "Em jogo · limite de 10% ativo" if auto else "Restaurando o limite anterior…"
                 else:
                     msg = "Aguardando jogo compatível" if auto else "Desligado · sem limite adicional"
             except OSError:
-                msg = "Automação indisponível neste computador"
+                msg = "Para ativar, selecione Modo Gamer de rede no instalador."
                 caixa.config(state="disabled")
             estado.config(text=msg)
 

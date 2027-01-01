@@ -12,6 +12,24 @@ de administrador e internet (o LibreHardwareMonitor 0.9.6 e o PawnIO 2.2.0 são 
 conferidos por SHA-256). A instalação pode criar uma tarefa agendada, uma regra de firewall, um driver (PawnIO) e
 incluir sua conta no grupo "Usuários de log de desempenho". Para remover, use "Aplicativos instalados" do Windows.
 
+### Modo Gamer de rede (opcional)
+
+Marque **Modo Gamer de rede** ao instalar ou **Adicionar Modo Gamer** ao atualizar pelo instalador completo.
+Autorize a elevação na mesma conta administradora. A instalação sem essa opção continua disponível.
+A tarefa ModoGamerRede inicia com o Windows como SISTEMA e, a cada 10 segundos, verifica se a conta que
+instalou o componente está jogando. Funciona mesmo com o Monitor fechado. Requer Windows x64 com
+Agendador de Tarefas, Windows PowerShell e os comandos de Otimização de Entrega disponíveis.
+
+Em **Otimização → Jogo e rede** ou **Configurações → Partidas**, ative ou desative a preferência.
+Durante jogos compatíveis, o limite de downloads em segundo plano da Otimização de Entrega passa
+do padrão de 45% para 10% da banda disponível no computador. Ao sair do jogo ou desligar a opção,
+a tarefa restaura o padrão se o limite ainda for o aplicado. Limites personalizados são preservados.
+A opção não controla Steam, Epic ou navegadores e não garante um ping específico.
+
+A tarefa é exclusiva de uma conta por PC. Uma tarefa externa de mesmo nome é preservada.
+O desinstalador pede permissão para remover a automação gerenciada e restaurar o limite, se necessário.
+Atualizações comuns preservam a tarefa. Para incluir o componente em uma instalação antiga, use o instalador completo.
+
 ## Privacidade e termos de uso
 O Monitor do PC não envia históricos, relatórios de partidas nem configurações ao desenvolvedor e não utiliza telemetria própria. Os registros ficam no computador do usuário. Downloads dos componentes selecionados no GitHub, medição de ping à Cloudflare (quando habilitada no monitor ou balão) e consulta voluntária de SHA-256 no VirusTotal envolvem comunicações externas conforme as políticas desses serviços. O atualizador interno consulta o canal assinado somente quando a chave pública de publicação foi configurada. A instalação exige confirmação do usuário e verifica a assinatura antes de alterar os arquivos. Sem chave confiável, permanece desativado. O histórico geral não tem expiração automática; a desinstalação oferece opção de exclusão dos registros locais.
 

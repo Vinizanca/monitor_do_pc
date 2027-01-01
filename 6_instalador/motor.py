@@ -6,6 +6,7 @@ Sem janelas: a interface (instalador.pyw) apenas chama estas funcoes."""
 import datetime, glob, json, os, shutil, subprocess, sys, tempfile, zipfile
 import localizar
 import termos
+import modo_gamer
 
 NOME = "Monitor do PC"
 EXE = "MonitorPC.exe"
@@ -72,12 +73,19 @@ COMPONENTES = [
                   "conexões externas. O próprio computador continua acessando normalmente. É uma segunda camada de "
                   "proteção, pois o servidor já escuta somente em 127.0.0.1.\nPERMISSÃO: pede administrador.\n"
                   "SE NÃO INSTALAR: nada muda no uso; apenas fica sem essa camada extra.")),
+    dict(id="gamer", nome="Modo Gamer de rede", obrigatorio=False, depende=None, admin=True,
+         resumo="Limita downloads da Otimização de Entrega durante jogos.",
+         detalhe=("Cria a tarefa ModoGamerRede, executada como SISTEMA ao iniciar o Windows. "
+                  "A cada 10 segundos verifica jogos da sua conta, mesmo com o monitor fechado. "
+                  "Durante o jogo, limita downloads em segundo plano da Otimização de Entrega a 10% "
+                  "no computador inteiro. Preserva limites personalizados. Não limita a Steam ou navegadores. "
+                  "Controle em Otimização > Jogo e rede. Requer Windows com suporte e conta administradora.")),
     dict(id="atalho", nome="Atalho na área de trabalho", obrigatorio=False, depende=None, admin=False,
          resumo="Cria o ícone \"Monitor do PC\" na área de trabalho.",
          detalhe=("O QUE FAZ: cria o atalho \"Monitor do PC.lnk\" na sua área de trabalho.\nSE NÃO INSTALAR: abra o "
                   "programa por Aplicativos instalados ou pela pasta de instalação.")),
 ]
-PADRAO = {c["id"]: True for c in COMPONENTES}
+PADRAO = {c["id"]: c["id"] != "gamer" for c in COMPONENTES}
 
 
 # Busca um componente pelo identificador.
@@ -177,7 +185,7 @@ def executar_admin(script, descricao_do_erro, aceitos=(0,)):
         with open(arquivo, "w", encoding="utf-8-sig") as f:
             f.write(script)
         argumentos = f'-NoProfile -ExecutionPolicy Bypass -File "{arquivo}"'
-        externo = (f"$p = Start-Process powershell.exe -ArgumentList {ps(argumentos)} -Verb RunAs -Wait -PassThru; "
+        externo = (f"$ErrorActionPreference = 'Stop'; $p = Start-Process powershell.exe -ArgumentList {ps(argumentos)} -Verb RunAs -Wait -PassThru; "
                    "exit $p.ExitCode")
         r = subprocess.run(["powershell.exe", "-NoProfile", "-Command", externo], capture_output=True,
                            stdin=subprocess.DEVNULL, timeout=900, creationflags=SEM_JANELA)
@@ -249,6 +257,9 @@ try {{
 catch {{ Set-Content -LiteralPath {ps(aviso_arquivo)} -Value $_.Exception.Message -Encoding UTF8 }}
 finally {{ Remove-Item -LiteralPath $seguro -Recurse -Force -ErrorAction SilentlyContinue }}
 """)
+    if sel.get("gamer"):
+        blocos.append("\ntry {\n" + modo_gamer.preparar(sid) + "\n} catch {\n"
+                      "    Write-Warning $_.Exception.Message\n    $novo += 20\n}\n")
     return f"""$ErrorActionPreference = 'Stop'
 try {{
     $eu = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -425,8 +436,8 @@ def instalacao_existente():
             os.path.isfile(os.path.join(pasta, "app", "monitor_gui.pyw")))
 
 
-def atualizar_instalacao(aceite, ciencia, avisar, passo):
-    """Atualiza apenas o programa, sem reinstalar os componentes opcionais."""
+def atualizar_instalacao(aceite, ciencia, avisar, passo, adicionar_gamer=False):
+    """Preserva componentes. Só inclui o Modo Gamer se a pessoa optar por ele."""
     if not termos.pode_avancar(aceite, ciencia):
         raise RuntimeError("Aceite os Termos de Uso e confirme a ciência do Aviso de Privacidade.")
     if not instalacao_existente():
@@ -505,8 +516,26 @@ def atualizar_instalacao(aceite, ciencia, avisar, passo):
         except OSError as e:
             avisos.append(f"Registro da instalação: {e}")
     avisar("Histórico, configurações e componentes opcionais preservados.")
+    if adicionar_gamer and not modo_gamer.dono_local():
+        avisar("Configurando o Modo Gamer de rede...")
+        try:
+            _administrar_gamer(False)
+            if "gamer" not in info["componentes"]:
+                info["componentes"].append("gamer")
+                info["versao"] = termos.VERSAO
+                with tempfile.NamedTemporaryFile("w", dir=pasta, encoding="utf-8", delete=False) as registro:
+                    json.dump(info, registro)
+                os.replace(registro.name, os.path.join(pasta, "instalado.json"))
+        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+            avisos.append(f"Modo Gamer: {e}")
     passo(3, 3)
     return avisos
+
+
+def _administrar_gamer(remover):
+    # Atualização e remoção isoladas não devem tocar no Libre ou no firewall.
+    script = "$ErrorActionPreference = 'Stop'\n" + modo_gamer.preparar(sid_atual(), remover)
+    executar_admin(script + "\nexit 0\n", "Operação do Modo Gamer não concluída. Confira a tarefa, a conta e o suporte do Windows.")
 
 
 # ---------- instalacao ----------
@@ -596,8 +625,10 @@ def instalar(selecao, avisar, passo):
             aviso = os.path.join(tempfile.gettempdir(), f"monitorpc_aviso_{os.getpid()}.txt")
             try:
                 codigo = executar_admin(script_admin_instalar(sel, sid, origem_libre or "", aviso, instalador_pawnio),
-                                        "A configuração de administrador não foi concluída.", (0, 10))
-                feito["grupo"] = sel["grupo"] and codigo == 10  # so desfaz o que este instalador fez
+                                        "A configuração de administrador não foi concluída.", (0, 10, 20, 30))
+                if codigo >= 20:
+                    avisos.append("Modo Gamer não instalado. Verifique se já existe uma tarefa externa ou se o Windows oferece suporte.")
+                feito["grupo"] = sel["grupo"] and codigo % 20 == 10  # so desfaz o que este instalador fez
                 if sel["pawnio"]:
                     feito["pawnio"] = pawnio_instalado()
                     if not feito["pawnio"]:
@@ -623,6 +654,7 @@ def instalar(selecao, avisar, passo):
     try:
         if os.name == "nt":  # entrada em "Aplicativos instalados"
             registrar_desinstalacao(pasta, termos.VERSAO)
+        sel["gamer"] = modo_gamer.dono_local()
         feito["componentes"] = [i for i, v in sel.items() if v]
         with open(os.path.join(pasta, "instalado.json"), "w", encoding="utf-8") as f:
             json.dump(feito, f)
@@ -652,6 +684,9 @@ def desinstalar(apagar_historico, remover_programas, avisar, passo):
     avisar("Fechando o monitor, se estiver aberto...")
     subprocess.run(["taskkill", "/im", EXE, "/f"], capture_output=True, creationflags=SEM_JANELA)
     passo(1, total)
+    if "gamer" in comps or modo_gamer.dono_local():
+        avisar("Restaurando a configuração de rede e removendo a tarefa do Modo Gamer...")
+        _administrar_gamer(True)  # se o UAC for cancelado, manter o desinstalador para nova tentativa
     tirar_pawnio = remover_programas and bool(info.get("pawnio"))
     if tirar_pawnio or any(c in comps for c in ("tarefa", "firewall", "grupo")) or os.path.isdir(PASTA_LIBRE):
         avisar("Aguardando a permissão de administrador do Windows...")
