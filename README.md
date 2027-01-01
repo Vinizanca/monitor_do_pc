@@ -12,10 +12,10 @@ de administrador e internet (o LibreHardwareMonitor 0.9.6 e o PawnIO 2.2.0 são 
 conferidos por SHA-256). A instalação pode criar uma tarefa agendada, uma regra de firewall, um driver (PawnIO) e
 incluir sua conta no grupo "Usuários de log de desempenho". Para remover, use "Aplicativos instalados" do Windows.
 
-## Privacidade
-O programa não envia dados a ninguém. O medidor de ping, enquanto marcado, envia um sinal ao servidor 1.1.1.1. Só há conexão com a internet para baixar os componentes escolhidos, ao abrir
-o programa para verificar se há versão nova (GitHub; pode ser desligado nas Configurações), quando você clica em "Atualizar" e
-quando você clica em "Consultar no VirusTotal", para abrir o site no navegador.
+## Privacidade e termos de uso
+O Monitor do PC não envia históricos, relatórios de partidas nem configurações ao desenvolvedor e não utiliza telemetria própria. Os registros ficam no computador do usuário. Downloads e consultas ao GitHub, medição de ping à Cloudflare (quando habilitada no monitor ou balão) e consulta voluntária de SHA-256 no VirusTotal envolvem comunicações externas conforme as políticas desses serviços. O histórico geral não tem expiração automática; a desinstalação oferece opção de exclusão dos registros locais.
+
+Os Termos de Uso e o Aviso de Privacidade (versão 1.7) são apresentados separadamente para aceite e ciência no instalador. Os respectivos textos e o registro ficam na pasta de instalação. Confira o contato informado no instalador; não envie informações sensíveis em issues públicas.
 
 ## Gerar o .exe
 O GitHub gera o arquivo sozinho (aba **Actions**, fluxo "Gerar instalador"), a partir do código deste repositório.
