@@ -9,7 +9,7 @@ on:
       - '4_historico/**'
       - '5_localizar_arquivos/**'
       - '6_instalador/**'
-      - '7_gerar_exe/gerar_atualizacao.py'
+      - '7_gerar_exe/**'
       - '.github/workflows/atualizacoes.yml'
   workflow_dispatch:
 permissions:
@@ -33,6 +33,13 @@ jobs:
       - run: python -m unittest discover -s testes -p "test_*.py" -v
       - run: python testes/smoke_painel_windows.py
       - run: python testes/smoke_termos_windows.py
+      - name: Preparar patch único de configuração
+        run: python 7_gerar_exe/gerar_patch_atualizacao.py saida-patch
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Monitor-PC-Patch-Configuracao-TESTE
+          if-no-files-found: error
+          path: saida-patch/*
   publicar:
     needs: verificar
     if: github.ref == 'refs/heads/main'
