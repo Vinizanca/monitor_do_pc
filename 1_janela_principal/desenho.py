@@ -17,7 +17,8 @@ class Desenho:
         r = 14
         p = [x+r, y, x+w-r, y, x+w, y, x+w, y+r, x+w, y+h-r, x+w, y+h, x+w-r, y+h,
              x+r, y+h, x, y+h, x, y+h-r, x, y+r, x, y]
-        self.tela.create_polygon(p, smooth=True, fill=tema.CARTAO)
+        self.tela.create_polygon(p, smooth=True, fill=tema.CARTAO,
+                                 outline=tema.TRILHO, width=1)
 
     # Escreve um texto na tela.
     def txt(self, x, y, texto, tam=10, cor=None, negrito=False, ancora="w", **kw):
@@ -86,7 +87,22 @@ class Desenho:
         return tema.VERDE, "Nenhum uso muito alto e contínuo de CPU, RAM ou GPU nas últimas leituras."
 
     # Redesenha a tela, mudando no Tk apenas o que ficou diferente.
+    def atualizar_sidebar(self):
+        if not hasattr(self, "sidebar"):
+            return
+        self.sidebar.configure(bg=tema.FUNDO)
+        for widget in self.sidebar.winfo_children():
+            try:
+                widget.configure(bg=tema.FUNDO)
+            except tk.TclError:
+                pass
+        for widget, ativo in getattr(self, "sidebar_widgets", []):
+            widget.configure(bg=tema.CARTAO if ativo else tema.FUNDO,
+                             fg=tema.TITULO if ativo else tema.SUAVE)
+
     def desenhar(self):
+        self.atualizar_sidebar()
+        self.tela.configure(bg=tema.FUNDO)
         self.tela.comecar()
         try:
             self.desenhar_tudo()
@@ -100,7 +116,8 @@ class Desenho:
         self.vivos = {}
         W, H = max(c.winfo_width(), 860), max(c.winfo_height(), 780)
         m = 18
-        self.txt(m, 30, "Monitor do PC", 18, tema.TITULO, True)
+        self.txt(m, 27, "Visão geral", 19, tema.TITULO, True)
+        self.txt(m, 52, "Acompanhe o desempenho do seu computador em tempo real", 9, tema.SUAVE)
         self.txt(W-420, 30, "DEMONSTRAÇÃO: dados simulados" if DEMO else f"{datetime.datetime.now():%H:%M:%S}",
                  11, tema.AMARELO if DEMO else tema.SUAVE, DEMO, "e")
         if not self.dados:
@@ -130,6 +147,7 @@ class Desenho:
             estado = nivel(v)[1]
             cor = cor_medidor(k, v)
             modelo, sub = modelos[k]
+            c.create_line(x+16, y+4, x+lw-16, y+4, fill=cor, width=3)
             self.txt(x+16, y+20, titulo, 11, tema.TITULO, True)
             self.txt(x+16, y+40, self.caber(modelo or "Modelo não identificado", lw-32, 9, True), 9,
                      tema.TEXTO if modelo else tema.SUAVE, True)
