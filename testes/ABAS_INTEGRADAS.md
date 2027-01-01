@@ -1,6 +1,6 @@
 # Abas integradas — plano aprovado pelo responsável
 
-**Status: EM EXECUÇÃO**
+**Status: AGUARDANDO TESTE**
 
 ## Objetivo
 Histórico, Aparência e Configurações devem abrir dentro da janela principal do Monitor do PC, substituindo a área de conteúdo como Monitor, Gráficos e Processos. Manter o menu lateral, cabeçalho, seletor de temas e botão de atualização.
@@ -14,3 +14,7 @@ Histórico, Aparência e Configurações devem abrir dentro da janela principal 
 ## Validação
 - Testar seis abas, seis temas, redimensionamento, retorno ao Monitor, subáreas, histórico vazio, preferência persistida e ausência de novas janelas nas abas.
 - Teste integrado Tk em Windows pelo GitHub Actions. Teste manual em hardware real permanece pendente.
+
+## Evidências
+- Compilação e seis testes locais aprovados.
+- Pendente: teste integrado no Windows e validação manual no hardware real. [Relatório](../relatorios/abas-integradas.md).

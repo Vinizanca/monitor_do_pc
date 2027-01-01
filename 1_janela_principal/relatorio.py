@@ -25,7 +25,7 @@ class RelatorioPartida:
         if r:
             if tema.opcoes["relatorio"]:
                 self.mostrar_relatorio(r)
-            if self.janela_config and self.janela_config.winfo_exists():
+            if self.painel_config is not None:
                 self.pintar_config()
 
     # Janela pequena com o resumo.

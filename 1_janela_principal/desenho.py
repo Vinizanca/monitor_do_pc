@@ -267,6 +267,10 @@ class Desenho:
             self.desenhar_tudo()
         finally:
             self.tela.terminar()
+        # O painel de widgets é independente dos itens redesenhados no Canvas.
+        sincronizar = getattr(self, "sincronizar_painel_config", None)
+        if sincronizar:
+            sincronizar()
 
     def desenhar_tudo(self):
         self.areas,self.acoes,self.quadros,self.vivos=[],[],{},{}
@@ -280,6 +284,15 @@ class Desenho:
         self.cabecalho(d)
         self.navegacao()
         self.temas()
+        if self.pagina in ("historico", "aparencia", "config"):
+            titulo, subtitulo = {
+                "historico": ("Histórico", "Consulte as medições registradas ao longo do tempo."),
+                "aparencia": ("Aparência", "Personalize as cores, os temas e a apresentação do monitor."),
+                "config": ("Configurações", "Gerencie os medidores, alertas e ferramentas do aplicativo."),
+            }[self.pagina]
+            self.boas_vindas(titulo, subtitulo)
+            self.caixa(246, 183, 1402, 638)
+            return
         if not self.dados:
             self.txt(940,445,self.erro or "Iniciando a coleta de dados…",24,
                      tema.VERMELHO if self.erro else tema.SUAVE,True,"center",limite=1300)
@@ -317,7 +330,7 @@ class Desenho:
                ("processos","Processos","lista",lambda:self.ir_pagina("processos")),
                ("historico","Histórico","historico",lambda:self.abrir_configuracoes("historico")),
                ("aparencia","Aparência","paleta",lambda:self.abrir_configuracoes("aparencia")),
-               ("config","Configurações","config",lambda:self.abrir_configuracoes("mostrar")))
+               ("config","Configurações","config",lambda:self.abrir_configuracoes()))
         for i,(chave,rotulo,icone,fn) in enumerate(itens):
             y=90+i*60
             ativo=self.pagina==chave

@@ -14,7 +14,7 @@ class JanelaGraficos:
     # Area "Historico": escolha do dia e da medida, e o grafico.
     def area_historico(self, pagina):
         self.titulo_config(pagina, "Gráficos do histórico")
-        estado = {"dias": {}, "dia": None, "medida": "CPU_pct"}
+        estado = {"dias": {}, "dia": None, "medida": "CPU_pct", "carregando": True}
         barra = self.pintar(tk.Frame(pagina), bg="fundo")
         barra.pack(fill="x")
         dia_var, medida_var = tk.StringVar(pagina), tk.StringVar(pagina, graficos.MEDIDAS["CPU_pct"][0])
@@ -31,24 +31,32 @@ class JanelaGraficos:
 
         def desenhar():
             tela.delete("all")
+            largura, altura = tela.winfo_width(), tela.winfo_height()
+            if largura < 120 or altura < 100:  # aguarda o painel receber seu tamanho
+                return
+            esquerda, direita, topo, base = 52, largura-20, 20, altura-35
+            if estado["carregando"]:
+                tela.create_text(largura/2, altura/2, text="Lendo o histórico...", fill=tema.SUAVE,
+                                 font=(tema.FONTE, 10))
+                return
             nome, unidade = graficos.MEDIDAS[estado["medida"]]
             pontos = graficos.serie(estado["dias"], estado["dia"], estado["medida"])
             if not pontos:
-                tela.create_text(270, 170, text="Sem dados para este dia.", fill=tema.SUAVE, font=(tema.FONTE, 10))
+                tela.create_text(largura/2, altura/2, text="Sem dados para este dia.", fill=tema.SUAVE, font=(tema.FONTE, 10))
                 resumo.configure(text="")
                 return
             valores = [v for _, v in pontos]
             teto = 100 if unidade == "%" else max(valores) * 1.1 or 1
             inicio, fim = pontos[0][0], max(pontos[-1][0], pontos[0][0] + 10)
-            x = lambda m: 48 + 476 * (m - inicio) / (fim - inicio)
-            y = lambda v: 310 - 290 * v / teto
+            x = lambda m: esquerda + (direita - esquerda) * (m - inicio) / (fim - inicio)
+            y = lambda v: base - (base - topo) * v / teto
             for k in range(5):  # linhas de referencia
                 v = teto * k / 4
-                tela.create_line(48, y(v), 524, y(v), fill=tema.TRILHO)
-                tela.create_text(42, y(v), text=f"{v:.0f}", anchor="e", fill=tema.SUAVE, font=(tema.FONTE, 8))
+                tela.create_line(esquerda, y(v), direita, y(v), fill=tema.TRILHO)
+                tela.create_text(esquerda-6, y(v), text=f"{v:.0f}", anchor="e", fill=tema.SUAVE, font=(tema.FONTE, 8))
             for k in range(5):
                 m = inicio + (fim - inicio) * k / 4
-                tela.create_text(x(m), 324, text=f"{int(m) // 60:02d}:{int(m) % 60:02d}", fill=tema.SUAVE,
+                tela.create_text(x(m), base+14, text=f"{int(m) // 60:02d}:{int(m) % 60:02d}", fill=tema.SUAVE,
                                  font=(tema.FONTE, 8))
             trecho = []
             for i, (m, v) in enumerate(pontos):  # pausas maiores que 3 minutos nao sao ligadas
@@ -73,7 +81,9 @@ class JanelaGraficos:
                 menu["menu"].add_command(label=nome, command=lambda v=valor: escolher(chave, v))
 
         def carregar():
+            estado["carregando"] = True
             resumo.configure(text="Lendo o histórico...")
+            desenhar()
             saida = queue.Queue()
             threading.Thread(target=lambda: saida.put(graficos.carregar(PASTA, self.log)), daemon=True).start()
 
@@ -84,6 +94,7 @@ class JanelaGraficos:
                     tela.after(150, pronto)
                     return
                 estado["dias"] = saida.get()
+                estado["carregando"] = False
                 ordem = sorted(estado["dias"], reverse=True)[:60]
                 opcoes(menus[0], [(d, graficos.dia_bonito(d)) for d in ordem], "dia")
                 escolher("dia", estado["dia"] if estado["dia"] in ordem else (ordem[0] if ordem else None))
@@ -92,7 +103,8 @@ class JanelaGraficos:
 
         opcoes(menus[1], [(k, v[0]) for k, v in graficos.MEDIDAS.items()], "medida")
         self.botao_leve(barra, "Recarregar", carregar).pack(side="left")
-        tela.pack(anchor="w", pady=10)
-        resumo.pack(fill="x")
-        self.ao_pintar.append(lambda: desenhar() if estado["dias"] else None)
+        resumo.pack(side="bottom", fill="x", pady=(0, 8))
+        tela.pack(fill="both", expand=True, pady=10)
+        tela.bind("<Configure>", lambda _: desenhar())
+        self.ao_pintar.append(desenhar)
         carregar()
