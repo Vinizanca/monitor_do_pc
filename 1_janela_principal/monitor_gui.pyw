@@ -13,7 +13,7 @@ import tema
 from alertas import AlertaTemperatura
 from aparencia import JanelaAparencia
 from atualizar import Atualizacao
-from canal_atualizacao import confirmar_abertura
+from canal_atualizacao import confirmar_abertura, JA_ABERTO
 import temperaturas
 from configuracao import DADOS, DEMO, PASTA, PORTATIL, RECURSOS
 from desenho import Desenho
@@ -278,6 +278,30 @@ def prioridade_baixa():
         k.SetPriorityClass(ctypes.c_void_p(-1), 0x4000)  # -1: este processo; abaixo do normal
 
 
+# Garante um so Monitor aberto: dois disputariam o historico e a medicao de FPS.
+def ja_aberto():
+    """Se ja houver um, traz a janela dele para a frente e devolve True."""
+    if os.name != "nt" or DEMO:
+        return False
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateMutexW.restype = ctypes.c_void_p
+    k.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_wchar_p]
+    alca = k.CreateMutexW(None, False, "Local\\MonitorPC_Instancia")  # fica aberto ate o processo sair
+    erro = ctypes.get_last_error()
+    if erro not in (5, 183):  # 183: ja existe; 5: existe e foi criado como administrador
+        return False
+    u = ctypes.WinDLL("user32")
+    u.FindWindowW.restype = ctypes.c_void_p
+    u.FindWindowW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p]
+    u.ShowWindow.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    u.SetForegroundWindow.argtypes = [ctypes.c_void_p]
+    janela = u.FindWindowW("TkTopLevel", "Monitor do PC")
+    if janela:
+        u.ShowWindow(janela, 9)  # restaura se estiver minimizada
+        u.SetForegroundWindow(janela)
+    return True
+
+
 # Abre o monitor de novo, com o mesmo Python e as mesmas opcoes.
 def abrir_de_novo():
     subprocess.Popen([sys.executable, "-E", "-s", os.path.abspath(__file__), *sys.argv[1:]],
@@ -285,6 +309,8 @@ def abrir_de_novo():
 
 
 if __name__ == "__main__":
+    if ja_aberto():
+        sys.exit(JA_ABERTO)
     prioridade_baixa()
     janela = tk.Tk()
     monitor = Monitor(janela)

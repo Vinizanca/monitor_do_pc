@@ -268,6 +268,7 @@ def esperar_processo(pid):
 
 SINAL = "MONITOR_SINAL_OK"  # variavel com o arquivo que a versao nova grava ao abrir
 FALHA = "atualizacao_com_falha.json"
+JA_ABERTO = 3  # codigo de saida do Monitor quando outro ja esta aberto (nao e falha da versao)
 
 
 def confirmar_abertura():
@@ -291,7 +292,7 @@ def aguardar_abertura(processo, sinal, espera=180, pausa=0.5):
         if sinal.is_file():
             return True
         if encerrou:
-            return False
+            return None if processo.poll() == JA_ABERTO else False
         if time.monotonic() >= limite:
             return None
         time.sleep(pausa)

@@ -3,7 +3,7 @@
 # ======================================================================
 """Motor do instalador do Monitor do PC: componentes, instalacao e desinstalacao.
 Sem janelas: a interface (instalador.pyw) apenas chama estas funcoes."""
-import datetime, glob, hashlib, json, os, shutil, subprocess, sys, tempfile, zipfile
+import datetime, glob, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile
 import localizar
 import termos
 import modo_gamer
@@ -486,6 +486,9 @@ def atualizar_instalacao(aceite, ciencia, avisar, passo, adicionar_gamer=False):
         shutil.copytree(pasta_runtime(), os.path.join(novo, "runtime"))
         shutil.copytree(recursos(), os.path.join(novo, "app"), ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copy2(os.path.join(novo, "runtime", "pythonw.exe"), os.path.join(novo, "runtime", EXE))
+        versao = os.path.join(pasta, "app", "versao_atualizacao.json")
+        if os.path.isfile(versao):  # mantem a protecao contra voltar a um pacote antigo
+            shutil.copy2(versao, os.path.join(novo, "app"))
         conferir_presentmon(os.path.join(novo, "app"))
         nome, contato = dados_do_responsavel()
         documentos = {
@@ -649,6 +652,7 @@ def instalar(selecao, avisar, passo):
                     if not feito["pawnio"]:
                         avisos.append("PawnIO: " + aviso_do_admin(aviso, "o driver não foi instalado."))
             except RuntimeError as e:
+                feito["falhou"] = [i for i, v in sel.items() if v and i != "gamer" and componente(i)["admin"]]
                 raise RuntimeError(aviso_do_admin(aviso, str(e)))
             finally:
                 try:
@@ -680,6 +684,101 @@ def instalar(selecao, avisar, passo):
     return avisos
 
 
+# ---------- adicionar componentes depois ----------
+def componentes_disponiveis():
+    """O que ainda pode ser adicionado (o Modo Gamer tem opcao propria)."""
+    info = ler_registro_instalado()
+    feitos, falhos = info.get("componentes"), info.get("falhou", [])
+    if not isinstance(feitos, list):
+        return []
+    def falta(i):
+        if i == "pawnio":  # o driver e conferido no proprio Windows
+            return not pawnio_instalado()
+        return i not in feitos or i in falhos
+
+    return [c["id"] for c in COMPONENTES if c["id"] not in ("monitor", "gamer") and falta(c["id"])]
+
+
+def adicionar_componentes(escolhidos, avisar, passo):
+    """Instala somente o que foi escolhido, sem copiar o programa de novo."""
+    pasta = pasta_instalacao()
+    info = ler_registro_instalado()
+    if not instalacao_existente() or not isinstance(info.get("componentes"), list):
+        raise RuntimeError("Instalação não encontrada ou registro incompleto.")
+    feitos = set(info["componentes"])
+    falhos = set(info.get("falhou", []))
+    novos = [i for i in componentes_disponiveis() if i in escolhidos]
+    # quem depende do Libre so entra se ele ja existe ou foi escolhido junto
+    if "libre" not in novos and ("libre" not in feitos or "libre" in falhos):
+        novos = [i for i in novos if componente(i)["depende"] != "libre"]
+    sel = {c["id"]: c["id"] in novos for c in COMPONENTES}
+    avisos, falhas = [], set()
+    pacote, driver = os.path.join(pasta, "libre.zip"), os.path.join(pasta, "PawnIO_setup.exe")
+    try:
+        passo(0, 3)
+        if sel["libre"] or sel["tarefa"]:  # a tarefa extrai o pacote conferido
+            avisar("Baixando o LibreHardwareMonitor da página oficial...")
+            try:
+                gravar_config_libre(obter_libre(pasta))
+            except (RuntimeError, OSError) as e:
+                avisos.append(f"LibreHardwareMonitor: {e}")
+                falhas.update(i for i in ("libre", "tarefa") if sel[i])
+                for i in ("libre", "tarefa", "pawnio", "firewall"):
+                    if i == "tarefa" or "libre" not in feitos:
+                        sel[i] = False
+        if sel["pawnio"]:
+            avisar("Baixando o driver PawnIO da página oficial...")
+            try:
+                baixar(PAWNIO_URL, PAWNIO_SHA256, driver)
+            except (RuntimeError, OSError) as e:
+                avisos.append(f"PawnIO: {e}")
+                falhas.add("pawnio")
+                sel["pawnio"] = False
+        passo(1, 3)
+        administrativos = [i for i, v in sel.items() if v and componente(i)["admin"]]
+        if administrativos:
+            avisar("Aguardando a permissão de administrador do Windows...")
+            aviso = os.path.join(tempfile.gettempdir(), f"monitorpc_aviso_{os.getpid()}.txt")
+            try:
+                codigo = executar_admin(
+                    script_admin_instalar(sel, sid_atual(), pacote, aviso, driver if sel["pawnio"] else None),
+                    "A configuração de administrador não foi concluída.", (0, 10))
+                info["grupo"] = bool(info.get("grupo")) or (sel["grupo"] and codigo == 10)
+                if sel["pawnio"]:
+                    if pawnio_instalado():
+                        info["pawnio"] = True
+                    else:
+                        falhas.add("pawnio")
+                        avisos.append("PawnIO: " + aviso_do_admin(aviso, "o driver não foi instalado."))
+            except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+                avisos.append(aviso_do_admin(aviso, str(e)))
+                falhas.update(administrativos)  # pode ter ficado pela metade: registrar e permitir repetir
+            finally:
+                if os.path.exists(aviso):
+                    os.remove(aviso)
+        if sel["atalho"]:
+            comando = comando_do_monitor(pasta)
+            try:
+                criar_atalho(comando[0], f'-E -s "{comando[-1]}"', os.path.dirname(comando[-1]),
+                             os.path.join(pasta, "app", "icone.ico"))
+            except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+                avisos.append(f"Atalho: {e}")
+                falhas.add("atalho")
+        passo(2, 3)
+    finally:
+        for sobra in (pacote, driver):
+            if os.path.exists(sobra):
+                os.remove(sobra)
+    # o que falhou no administrador fica registrado, para o desinstalador limpar restos
+    tentados = {i for i, v in sel.items() if v}
+    info["componentes"] = [c["id"] for c in COMPONENTES if c["id"] in feitos | tentados]
+    info["falhou"] = sorted((falhos - tentados) | falhas)
+    with open(os.path.join(pasta, "instalado.json"), "w", encoding="utf-8") as f:
+        json.dump(info, f)
+    passo(3, 3)
+    return avisos
+
+
 # ---------- desinstalacao ----------
 # Le o que foi instalado.
 def ler_registro_instalado():
@@ -688,6 +787,10 @@ def ler_registro_instalado():
             return json.load(f)
     except (OSError, ValueError):
         return {}
+
+
+def e_historico(nome):
+    return re.fullmatch(r"historico(_(arquivo|danificado)_[0-9_]+)?\.zip", nome.lower()) is not None
 
 
 # Remove o programa.
@@ -724,7 +827,7 @@ def desinstalar(apagar_historico, remover_programas, avisar, passo):
     if os.path.isdir(pasta) and os.path.exists(os.path.join(pasta, "instalado.json")):
         for nome in os.listdir(pasta):
             caminho = os.path.join(pasta, nome)
-            if nome.lower() == "historico.zip" and not apagar_historico:
+            if e_historico(nome) and not apagar_historico:
                 continue
             if nome.lower() in ("runtime", "app"):  # estao em uso agora: saem quando a janela fechar
                 continue

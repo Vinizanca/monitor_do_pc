@@ -103,6 +103,12 @@ class AtualizacaoManual(unittest.TestCase):
         self.assertIn("ciência confirmada", (self.inst / "aceite.txt").read_text(encoding="utf-8-sig"))
         self.baixar.assert_not_called()
 
+    def test_mantem_sequencia_do_canal(self):
+        versao = self.inst / "app" / "versao_atualizacao.json"
+        versao.write_text('{"sequencia": 9}')
+        self.atualizar()
+        self.assertEqual(versao.read_text(), '{"sequencia": 9}')
+
     def test_rollback_em_falha_de_troca(self):
         original = motor.os.replace
         def falhar(origem, destino):
