@@ -53,6 +53,8 @@ with tempfile.TemporaryDirectory(prefix="monitor-demo-") as pasta:
                     navegar(y)
                     assert monitor.pagina==pagina
                     assert monitor.tela.find_all(),(nome,pagina)
+                    assert all(monitor.tela.itemcget(i,"text")!="Temas:"
+                               for i in monitor.tela.find_all() if monitor.tela.type(i)=="text")
                     assert toplevels(raiz)==janelas_originais,(nome,pagina,"popup inesperado")
                     if pagina in ("historico","aparencia","config"):
                         painel=monitor.painel_config
@@ -88,7 +90,16 @@ with tempfile.TemporaryDirectory(prefix="monitor-demo-") as pasta:
         assert monitor.paginas["aparencia"] is pagina and pagina.tela.yview()[0]>0
         espaco.destroy()
         raiz.update()
-        monitor.escolher_tema("Oceano")
+        # Troca efetivamente pelo botão existente em Aparência.
+        def botoes(widget):
+            for filho in widget.winfo_children():
+                if isinstance(filho,tk.Button):
+                    yield filho
+                yield from botoes(filho)
+        oceano=next(b for b in botoes(pagina.corpo) if b.cget("text").endswith("Oceano"))
+        oceano.invoke()
+        raiz.update()
+        assert tema.tema_atual=="Oceano"
         with open(monitor.arquivo_aparencia,encoding="utf-8") as f:
             assert json.load(f)["tema"]=="Oceano"
         navegar(120)
