@@ -16,6 +16,7 @@ def verificar():
     raiz = tk.Tk()
     try:
         with patch.object(motor, "eh_admin", return_value=False), \
+             patch.object(motor, "instalacao_existente", return_value=False), \
              patch.object(motor, "dados_do_responsavel", return_value=("Teste", "teste@example.invalid")), \
              patch.object(motor, "instalar", side_effect=AssertionError("Não instalar durante o teste")) as instalar:
             app = App(raiz, False)
@@ -44,5 +45,30 @@ def verificar():
         raiz.destroy()
     print("Interface dos termos e ciência do aviso: aprovada.")
 
+def verificar_atualizacao():
+    raiz = tk.Tk()
+    try:
+        with patch.object(motor, "eh_admin", return_value=False), \
+             patch.object(motor, "instalacao_existente", return_value=True), \
+             patch.object(motor, "dados_do_responsavel", return_value=("Teste", "teste@example.invalid")), \
+             patch.object(App, "iniciar_atualizacao", autospec=True) as atualizar:
+            app = App(raiz, False)
+            raiz.update_idletasks()
+            caixas = [w for w in app.corpo.winfo_children() if isinstance(w, tk.Checkbutton)]
+            assert len(caixas) == 2
+            assert app.botao_proximo["text"] == "Atualizar"
+            assert str(app.botao_proximo["state"]) == "disabled"
+            caixas[0].invoke()
+            assert str(app.botao_proximo["state"]) == "disabled"
+            caixas[1].invoke()
+            assert str(app.botao_proximo["state"]) == "normal"
+            app.botao_proximo.invoke()
+            atualizar.assert_called_once_with(app)
+    finally:
+        raiz.destroy()
+    print("Interface da atualização e novo aceite: aprovada.")
+
+
 if __name__ == "__main__":
     verificar()
+    verificar_atualizacao()
