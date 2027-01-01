@@ -69,7 +69,7 @@ class PainelTeste(desenho.Desenho,ListaProcessos):
             self.registrar_series(dict(self.dados,fps=135+math.sin(i/3)*10))
     def abrir_configuracoes(self,area=None):
         self.config_aberta=area or "mostrar"
-        self.ir_pagina(area if area in ("historico","aparencia") else "config")
+        self.ir_pagina(area if area in ("historico","aparencia","limpeza") else "config")
     def atualizar_aparencia(self): self.desenhar()
 
 
@@ -88,7 +88,7 @@ class TestPainel(unittest.TestCase):
             tema.escolher(nome)
             for w,h in ((1672,941),(1440,810),(1120,680),(1920,1080)):
                 self.p.tela.w,self.p.tela.h=w,h
-                for pagina in ("monitor","graficos","processos","historico","aparencia","config"):
+                for pagina in ("monitor","graficos","processos","historico","aparencia","limpeza","config"):
                     self.p.ir_pagina(pagina)
                     self.assertGreater(len(self.p.tela.itens),40)
                     self.assertNotIn("Temas:",self.textos())
@@ -136,6 +136,10 @@ class TestPainel(unittest.TestCase):
         self.p.acao_em(*self.p.ponto(100,360))()
         self.assertEqual(self.p.pagina,"aparencia")
         self.p.acao_em(*self.p.ponto(100,420))()
+        self.assertEqual(self.p.pagina,"limpeza")
+        self.assertEqual(self.p.config_aberta,"limpeza")
+        self.assertIn("Otimização",self.textos())
+        self.p.acao_em(*self.p.ponto(100,480))()
         self.assertEqual(self.p.pagina,"config")
         self.assertEqual(self.p.config_aberta,"mostrar")
         # A faixa inferior foi removida; nenhum seletor duplicado nem clique residual.
@@ -168,7 +172,7 @@ class TestPainel(unittest.TestCase):
 
     def test_abas_independentes_de_medicoes(self):
         self.p.dados=None
-        for pagina,titulo in (("historico","Histórico"),("aparencia","Aparência"),("config","Configurações")):
+        for pagina,titulo in (("historico","Histórico"),("aparencia","Aparência"),("limpeza","Otimização"),("config","Configurações")):
             self.p.ir_pagina(pagina)
             self.assertIn(titulo,self.textos())
             self.assertNotIn("Iniciando a coleta de dados…",self.textos())
