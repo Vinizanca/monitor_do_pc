@@ -76,13 +76,44 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
             raiz.iconbitmap(default=os.path.join(RECURSOS, "icone.ico"))
         except tk.TclError:
             pass  # sem o arquivo de icone, usa o padrao
-        raiz.geometry("1040x830")
-        raiz.minsize(860, 780)
+        raiz.geometry("1360x900")
+        raiz.minsize(1120, 780)
         self.arquivo_aparencia = os.path.join(DADOS, "aparencia.json")
         tema.carregar(self.arquivo_aparencia)
         self.pecas = pecas.Pecas()
-        self.tela = Tela(raiz, highlightthickness=0)
-        self.tela.pack(fill="both", expand=True)
+        # Layout principal: navegação lateral e painel de monitoramento.
+        self.layout = tk.Frame(raiz, bg=tema.FUNDO)
+        self.layout.pack(fill="both", expand=True)
+        self.sidebar = tk.Frame(self.layout, bg=tema.FUNDO, width=190)
+        self.sidebar.pack(side="left", fill="y")
+        self.sidebar.pack_propagate(False)
+        tk.Frame(self.sidebar, bg=tema.TRILHO, width=1).pack(side="right", fill="y")
+        tk.Label(self.sidebar, text="MONITOR", bg=tema.FUNDO, fg=tema.SUAVE,
+                 font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=22, pady=(28, 2))
+        tk.Label(self.sidebar, text="DO PC", bg=tema.FUNDO, fg=tema.TITULO,
+                 font=("Segoe UI", 19, "bold")).pack(anchor="w", padx=22, pady=(0, 30))
+        self.sidebar_widgets = []
+        for rotulo, ativo in (("VISÃO GERAL", True), ("", False), ("DESEMPENHO", False),
+                              ("Processador", False), ("Memória", False), ("Placa de vídeo", False),
+                              ("", False), ("FERRAMENTAS", False), ("Gráficos", False),
+                              ("Histórico", False), ("Configurações", False)):
+            if not rotulo:
+                tk.Frame(self.sidebar, bg=tema.FUNDO, height=16).pack()
+                continue
+            titulo = rotulo.isupper()
+            item = tk.Label(self.sidebar, text=("  " if not titulo else "") + rotulo,
+                            bg=tema.CARTAO if ativo else tema.FUNDO,
+                            fg=tema.TITULO if ativo or titulo else tema.SUAVE,
+                            font=("Segoe UI", 9 if titulo else 10, "bold" if titulo or ativo else "normal"),
+                            anchor="w", padx=16, pady=10 if titulo else 9)
+            item.pack(fill="x", padx=(12, 0) if ativo else 12, pady=2)
+            if not titulo:
+                self.sidebar_widgets.append((item, ativo))
+        tk.Label(self.sidebar, text="MONITORAMENTO EM TEMPO REAL",
+                 bg=tema.FUNDO, fg=tema.SUAVE, font=("Segoe UI", 8),
+                 wraplength=145, justify="left").pack(side="bottom", anchor="w", padx=22, pady=22)
+        self.tela = Tela(self.layout, highlightthickness=0, bg=tema.FUNDO)
+        self.tela.pack(side="left", fill="both", expand=True)
         self.tela.bind("<Configure>", lambda e: self.desenhar())
         self.areas = []  # linhas clicaveis das listas: (x1, y1, x2, y2, programa)
         self.tela.bind("<Button-1>", self.clicar)
