@@ -13,6 +13,7 @@ import tema
 from alertas import AlertaTemperatura
 from aparencia import JanelaAparencia
 from atualizar import Atualizacao
+from canal_atualizacao import confirmar_abertura
 import temperaturas
 from configuracao import DADOS, DEMO, PASTA, PORTATIL, RECURSOS
 from desenho import Desenho
@@ -117,6 +118,7 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
         self.verificar()
         self.animar()
         raiz.after(3000, self.avisar_atualizacao)
+        raiz.after(4000, confirmar_abertura)  # depois de uma atualizacao: a versao nova abriu
 
     # ---------- coleta ----------
     # Diz ao coletor se precisa medir a GPU (so quando o Libre nao informa).
@@ -244,6 +246,7 @@ class Monitor(Desenho, JanelaLocalizar, ListaProcessos, JanelaAparencia, AlertaT
 
     # Encerra coletor, PresentMon e Libre, compacta o historico e fecha a janela.
     def fechar(self):
+        confirmar_abertura()  # fechado pela pessoa: tambem conta como versao que abriu
         if self.extra:
             self.extra.fechar()
         self.partidas.encerrar()  # guarda a partida em andamento

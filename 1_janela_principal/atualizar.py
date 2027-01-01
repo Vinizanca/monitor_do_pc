@@ -55,6 +55,8 @@ class Atualizacao:
             elif resultado is None:
                 if manual:
                     messagebox.showinfo("Atualizações", "Você já tem a versão mais recente.", parent=self.raiz)
+            elif not manual and canal.falhou_antes(Path(PASTA), resultado[1]["sequencia"]):
+                shutil.rmtree(resultado[0], ignore_errors=True)  # não insiste sozinho na versão que não abriu
             else:
                 self._confirmar_atualizacao(*resultado)
         self.raiz.after(300, consultar)

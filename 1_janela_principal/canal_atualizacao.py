@@ -10,6 +10,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import time
 import zipfile
 
 BASE = "https://github.com/Vinizanca/monitor_do_pc/releases/download/monitor-update/"
@@ -265,6 +266,91 @@ def esperar_processo(pid):
         k.CloseHandle(h)
 
 
+SINAL = "MONITOR_SINAL_OK"  # variavel com o arquivo que a versao nova grava ao abrir
+FALHA = "atualizacao_com_falha.json"
+
+
+def confirmar_abertura():
+    """Chamado pelo Monitor depois de abrir: avisa o auxiliar que a versao nova funciona."""
+    caminho = os.environ.pop(SINAL, "")
+    if not caminho:
+        return
+    sinal = Path(caminho)
+    if sinal.name == "aberto.ok" and sinal.parent.name.startswith("MonitorPC-atualizacao-"):
+        try:
+            sinal.write_text("ok", encoding="utf-8")
+        except OSError:
+            pass
+
+
+def aguardar_abertura(processo, sinal, espera=180, pausa=0.5):
+    """True: abriu. False: fechou sem confirmar. None: continua rodando sem confirmar."""
+    limite = time.monotonic() + espera
+    while True:
+        encerrou = processo.poll() is not None  # antes do sinal, para nao perder uma confirmacao final
+        if sinal.is_file():
+            return True
+        if encerrou:
+            return False
+        if time.monotonic() >= limite:
+            return None
+        time.sleep(pausa)
+
+
+def restaurar(pasta, estagio):
+    """Devolve a versao anterior e guarda a que falhou dentro do estagio."""
+    falhou = estagio / "falhou"
+    falhou.mkdir(exist_ok=True)
+    for antigo in list((estagio / "anterior").iterdir()):
+        destino = pasta / antigo.name
+        if destino.exists():
+            os.replace(destino, falhou / antigo.name)
+        os.replace(antigo, destino)
+
+
+def marcar_falha(pasta, sequencia):
+    (pasta / FALHA).write_text(json.dumps({"sequencia": sequencia}), encoding="utf-8")
+
+
+def falhou_antes(pasta, sequencia):
+    try:
+        return ler_json((pasta / FALHA).read_bytes())["sequencia"] == sequencia
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def abrir_monitor(pasta, ambiente=None):
+    return subprocess.Popen([str(pasta / "runtime" / "MonitorPC.exe"), "-E", "-s",
+                             str(pasta / "app" / "monitor_gui.pyw")],
+                            cwd=str(pasta / "app"), env=ambiente, close_fds=True)
+
+
+def concluir(pasta, estagio, espera=180):
+    """Abre a versao nova; so apaga a anterior depois da confirmacao. Devolve a mensagem para a pessoa."""
+    sinal = estagio / "aberto.ok"
+    sequencia = ler_json((estagio / "manifesto.json").read_bytes())["sequencia"]
+    try:
+        resultado = aguardar_abertura(abrir_monitor(pasta, dict(os.environ, **{SINAL: str(sinal)})), sinal, espera)
+    except OSError:
+        resultado = False
+    if resultado:
+        shutil.rmtree(estagio, ignore_errors=True)
+        return ""
+    if resultado is None:  # ainda aberto (PC lento ou travado): nao mexe, e a copia anterior fica guardada
+        return ""
+    try:
+        restaurar(pasta, estagio)
+    except OSError as e:
+        return f"A versão nova não abriu e a recuperação falhou ({e}). Cópia anterior em {estagio / 'anterior'}."
+    mensagem = "A versão nova não abriu. A versão anterior foi restaurada."
+    try:
+        marcar_falha(pasta, sequencia)
+        abrir_monitor(pasta)
+    except OSError as e:
+        mensagem += f" Abra o Monitor novamente. {e}"
+    return mensagem
+
+
 def executar_auxiliar():
     import sys
     from tkinter import messagebox
@@ -284,13 +370,9 @@ def executar_auxiliar():
     except Exception as e:
         messagebox.showerror("Atualização não concluída", f"{e}\nArquivos de recuperação: {estagio}")
         return
-    try:
-        subprocess.Popen([str(pasta / "runtime" / "MonitorPC.exe"), "-E", "-s",
-                          str(pasta / "app" / "monitor_gui.pyw")],
-                         cwd=str(pasta / "app"), close_fds=True)
-    except OSError as e:
-        messagebox.showinfo("Atualização concluída", f"Abra o Monitor novamente. {e}")
-    shutil.rmtree(estagio, ignore_errors=True)
+    mensagem = concluir(pasta, estagio)
+    if mensagem:
+        messagebox.showwarning("Atualização não concluída", mensagem)
 
 
 if __name__ == "__main__":

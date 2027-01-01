@@ -3,7 +3,7 @@
 # ======================================================================
 """Motor do instalador do Monitor do PC: componentes, instalacao e desinstalacao.
 Sem janelas: a interface (instalador.pyw) apenas chama estas funcoes."""
-import datetime, glob, json, os, shutil, subprocess, sys, tempfile, zipfile
+import datetime, glob, hashlib, json, os, shutil, subprocess, sys, tempfile, zipfile
 import localizar
 import termos
 import modo_gamer
@@ -175,18 +175,30 @@ def ps(texto):
     return "'" + str(texto).replace("'", "''") + "'"
 
 
+# Comando que le o script uma unica vez, confere o SHA-256 e executa o que esta na memoria.
+def carregador_conferido(arquivo, conteudo):
+    """Sem aspas duplas: vai inteiro na linha de comando. Se o arquivo mudar, nada e executado."""
+    return ("$ErrorActionPreference = 'Stop'; "
+            f"$b = [IO.File]::ReadAllBytes({ps(arquivo)}); "
+            "$h = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)).Replace('-', ''); "
+            f"if ($h -ne {ps(hashlib.sha256(conteudo).hexdigest())}) {{ exit 1 }}; "
+            "& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString($b).TrimStart([char]0xFEFF)))")
+
+
 # Roda um trecho com permissao de administrador.
 def executar_admin(script, descricao_do_erro, aceitos=(0,)):
     """Grava o script em um arquivo .ps1 legivel e o executa em um PowerShell elevado, em janela visivel
-    (o Windows mostra o pedido de permissao)."""
+    (o Windows mostra o pedido de permissao). O elevado so executa o conteudo que conferir com o original."""
     pasta = tempfile.mkdtemp(prefix="monitorpc_admin_")
     arquivo = os.path.join(pasta, "configurar_monitor.ps1")
     try:
-        with open(arquivo, "w", encoding="utf-8-sig") as f:
-            f.write(script)
-        argumentos = f'-NoProfile -ExecutionPolicy Bypass -File "{arquivo}"'
-        externo = (f"$ErrorActionPreference = 'Stop'; $p = Start-Process powershell.exe -ArgumentList {ps(argumentos)} -Verb RunAs -Wait -PassThru; "
-                   "exit $p.ExitCode")
+        conteudo = script.encode("utf-8-sig")
+        with open(arquivo, "wb") as f:
+            f.write(conteudo)
+        argumentos = f'-NoProfile -Command "{carregador_conferido(arquivo, conteudo)}"'
+        # caminho completo: o PowerShell elevado nao pode ser escolhido pelo PATH do usuario
+        externo = (f"$ErrorActionPreference = 'Stop'; $p = Start-Process (Join-Path $PSHOME 'powershell.exe') "
+                   f"-ArgumentList {ps(argumentos)} -Verb RunAs -Wait -PassThru; exit $p.ExitCode")
         r = subprocess.run(["powershell.exe", "-NoProfile", "-Command", externo], capture_output=True,
                            stdin=subprocess.DEVNULL, timeout=900, creationflags=SEM_JANELA)
     except subprocess.TimeoutExpired:
@@ -201,7 +213,7 @@ def executar_admin(script, descricao_do_erro, aceitos=(0,)):
 
 
 # Monta os comandos de administrador: tarefa do Libre, grupo do FPS e firewall.
-def script_admin_instalar(sel, sid, origem_libre, aviso_arquivo, instalador_pawnio=None):
+def script_admin_instalar(sel, sid, pacote_libre, aviso_arquivo, instalador_pawnio=None):
     """Script elevado da instalacao, com apenas os blocos dos itens escolhidos."""
     blocos = []
     if sel["tarefa"]:
@@ -218,10 +230,20 @@ def script_admin_instalar(sel, sid, origem_libre, aviso_arquivo, instalador_pawn
         vigia_ps = "@(" + ",".join(ps(l) for l in vigia) + ")"
         blocos.append(f"""
 $pasta = {ps(PASTA_LIBRE)}
-Get-Process LibreHardwareMonitor -ErrorAction SilentlyContinue | Where-Object {{ $_.Path -like "$pasta\\*" }} | Stop-Process -Force
-Start-Sleep -Seconds 1
-New-Item $pasta -ItemType Directory -Force | Out-Null
-Copy-Item ({ps(origem_libre)} + '\\*') $pasta -Recurse -Force
+# o pacote e copiado para uma pasta que so administradores alteram, conferido e so entao extraido
+$seguro = Join-Path $env:ProgramFiles 'MonitorPC_instalacao'
+try {{
+    New-Item $seguro -ItemType Directory -Force | Out-Null
+    $zip = Join-Path $seguro 'libre.zip'
+    Copy-Item -LiteralPath {ps(pacote_libre)} $zip -Force
+    if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne {ps(LIBRE_SHA256)}) {{ throw 'O pacote do LibreHardwareMonitor foi alterado.' }}
+    Get-Process LibreHardwareMonitor -ErrorAction SilentlyContinue | Where-Object {{ $_.Path -like "$pasta\\*" }} | Stop-Process -Force
+    Start-Sleep -Seconds 1
+    if (Test-Path -LiteralPath $pasta) {{ Remove-Item -LiteralPath $pasta -Recurse -Force }}
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $pasta)
+}}
+finally {{ Remove-Item -LiteralPath $seguro -Recurse -Force -ErrorAction SilentlyContinue }}
 $config = '<?xml version="1.0" encoding="utf-8"?><configuration><appSettings>' + {ps(xml)} + '</appSettings></configuration>'
 [IO.File]::WriteAllText("$pasta\\LibreHardwareMonitor.config", $config, (New-Object Text.UTF8Encoding $false))
 Set-Content "$pasta\\vigia.ps1" -Value {vigia_ps} -Encoding ASCII
@@ -356,8 +378,7 @@ def obter_libre(pasta):
             z.extractall(destino)
     except PermissionError:
         raise RuntimeError("Feche o LibreHardwareMonitor e tente de novo.")
-    finally:
-        os.remove(pacote)
+    # o ZIP fica ate o fim da instalacao: a etapa de administrador confere e extrai a partir dele
     if not os.path.exists(os.path.join(destino, "LibreHardwareMonitor.exe")):
         raise RuntimeError("O pacote não contém o LibreHardwareMonitor.")
     return destino
@@ -618,7 +639,7 @@ def instalar(selecao, avisar, passo):
             sid = sid_atual()
             aviso = os.path.join(tempfile.gettempdir(), f"monitorpc_aviso_{os.getpid()}.txt")
             try:
-                codigo = executar_admin(script_admin_instalar(sel, sid, origem_libre or "", aviso, instalador_pawnio),
+                codigo = executar_admin(script_admin_instalar(sel, sid, os.path.join(pasta, "libre.zip"), aviso, instalador_pawnio),
                                         "A configuração de administrador não foi concluída.", (0, 10, 20, 30))
                 if codigo >= 20:
                     avisos.append("Modo Gamer não instalado. Verifique se já existe uma tarefa externa ou se o Windows oferece suporte.")
@@ -635,8 +656,9 @@ def instalar(selecao, avisar, passo):
                 except OSError:
                     pass
         opcional("Configurações de administrador", administrador)
-    if instalador_pawnio and os.path.exists(instalador_pawnio):
-        os.remove(instalador_pawnio)
+    for sobra in (instalador_pawnio, os.path.join(pasta, "libre.zip")):
+        if sobra and os.path.exists(sobra):
+            os.remove(sobra)
 
     if sel["atalho"]:
         avancar("Criando o atalho...")
