@@ -13,12 +13,10 @@ conferidos por SHA-256). A instalação pode criar uma tarefa agendada, uma regr
 incluir sua conta no grupo "Usuários de log de desempenho". Para remover, use "Aplicativos instalados" do Windows.
 
 ## Privacidade
-O programa não envia dados a ninguém. O medidor de ping, enquanto marcado, envia um sinal ao servidor 1.1.1.1. Só há conexão com a internet para baixar os componentes escolhidos, ao abrir
-o programa para verificar se há versão nova (GitHub; pode ser desligado nas Configurações), quando você clica em "Atualizar" e
-quando você clica em "Consultar no VirusTotal", para abrir o site no navegador.
+O programa não envia dados a ninguém. O medidor de ping, enquanto marcado, envia um sinal ao servidor 1.1.1.1. Só há conexão com a internet para baixar os componentes escolhidos, ao clicar em "Consultar no VirusTotal", para abrir o site no navegador. O atualizador interno está temporariamente suspenso.
 
 ## Gerar o .exe
-O GitHub gera o arquivo sozinho (aba **Actions**, fluxo "Gerar instalador"), a partir do código deste repositório.
+O fluxo **Gerar instalador** (aba Actions) é acionado manualmente na branch main, somente após os testes. Seus artefatos são experimentais, não versões oficiais assinadas. O arquivo SHA-256 auxilia a verificar integridade, mas não comprova autenticidade por si só.
 
 ## Licença
 MIT (arquivo LICENSE). Componentes de terceiros mantêm as próprias licenças: PresentMon (MIT), Python (PSF),
@@ -34,7 +32,7 @@ LibreHardwareMonitor (MPL 2.0) e PawnIO.
 | | tema.py | Cores e classificação (Tranquilo, Alto, Muito alto) |
 | | configuracao.py | Pastas do programa, histórico e dados |
 | | lista_processos.py | Listas com todos os programas, rolagem e setas |
-| | atualizar.py | Botão "Atualizar": baixa a versão nova do GitHub quando você pede |
+| | atualizar.py | Botão "Atualizar": informa a suspensão temporária do atualizador |
 | | janela_graficos.py | Gráficos do histórico |
 | | relatorio.py | Janela do resumo da partida |
 | | alertas.py | Alerta de temperatura |
