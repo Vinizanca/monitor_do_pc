@@ -17,4 +17,5 @@ Histórico, Aparência e Configurações devem abrir dentro da janela principal 
 
 ## Evidências
 - Compilação e seis testes locais aprovados.
-- Pendente: teste integrado no Windows e validação manual no hardware real. [Relatório](../relatorios/abas-integradas.md).
+- Teste integrado Tk no Windows aprovado: seis abas sem pop-ups, todos os temas, subáreas, persistência e rolagem. [GitHub Actions](https://github.com/Vinizanca/monitor_do_pc/actions/runs/53067063247).
+- Pendente: validação manual no hardware real. [Relatório](../relatorios/abas-integradas.md).

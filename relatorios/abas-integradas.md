@@ -13,5 +13,5 @@ A pedido de Zanca, Histórico, Aparência e Configurações devem substituir o c
 ## Validação
 - Compilação Python: aprovada.
 - Seis testes automatizados locais: aprovados; seis temas, quatro dimensões, seis abas, navegação e sensores indisponíveis.
-- Teste integrado Tk em Windows: disparado no PR, com dois tamanhos, navegação sem Toplevel adicional, subáreas, rolagem e persistência.
+- Teste integrado Tk em Windows: aprovado, com dois tamanhos, seis temas, navegação sem Toplevel adicional, subáreas, rolagem e persistência. [Execução 53067063247](https://github.com/Vinizanca/monitor_do_pc/actions/runs/53067063247).
 - A validação manual no computador de Zanca permanece pendente.
