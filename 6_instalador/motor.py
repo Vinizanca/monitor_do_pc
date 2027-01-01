@@ -465,10 +465,7 @@ def atualizar_instalacao(aceite, ciencia, avisar, passo, adicionar_gamer=False):
         shutil.copytree(pasta_runtime(), os.path.join(novo, "runtime"))
         shutil.copytree(recursos(), os.path.join(novo, "app"), ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copy2(os.path.join(novo, "runtime", "pythonw.exe"), os.path.join(novo, "runtime", EXE))
-        aviso_fps = conferir_presentmon(os.path.join(novo, "app"))
-        if aviso_fps:
-            avisos.append(aviso_fps)
-            avisar("AVISO - " + aviso_fps)
+        conferir_presentmon(os.path.join(novo, "app"))
         nome, contato = dados_do_responsavel()
         documentos = {
             "termos_de_uso.txt": termos.texto_uso(nome, contato),
@@ -568,15 +565,12 @@ def instalar(selecao, avisar, passo):
         if not os.path.exists(os.path.join(recursos(), "monitor_gui.pyw")) or \
                 not os.path.exists(os.path.join(pasta_runtime(), "pythonw.exe")):
             raise RuntimeError("O instalador está incompleto (arquivos do programa não encontrados).")
+        conferir_presentmon(recursos())  # antes de copiar qualquer executável
         shutil.copytree(pasta_runtime(), os.path.join(pasta, "runtime"), dirs_exist_ok=True)
         shutil.copytree(recursos(), os.path.join(pasta, "app"), dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns("__pycache__"))
         # o Python do programa recebe o nome MonitorPC.exe: assim aparece com esse nome no Gerenciador de Tarefas
         shutil.copy2(os.path.join(pasta, "runtime", "pythonw.exe"), os.path.join(pasta, "runtime", EXE))
-        aviso_fps = conferir_presentmon(os.path.join(pasta, "app"))
-        if aviso_fps:
-            avisos.append(aviso_fps)
-            avisar("AVISO - " + aviso_fps)
         nome, contato = dados_do_responsavel()
         with open(os.path.join(pasta, "termos_de_uso.txt"), "w", encoding="utf-8-sig") as f:
             f.write(termos.texto_uso(nome, contato))
@@ -733,12 +727,21 @@ def agendar_limpeza_final():
                          f'rmdir /s /q "{pasta}\\app" & rmdir "{pasta}""', creationflags=SEM_JANELA, close_fds=True)
 
 
-# Mantem o PresentMon so se a assinatura for da Intel.
+# Manter em sincronia com o SHA-256 conferido no fluxo Gerar instalador.
+PRESENTMON_SHA256 = "b2a706bc6ad475749e3b7e3409263aa1e6906d45bdcf993f6dbc0f660188f1af"
+
+
 def conferir_presentmon(pasta_app):
-    """O leitor de FPS so e mantido se tiver assinatura valida da Intel."""
-    for arquivo in glob.glob(os.path.join(glob.escape(pasta_app), "PresentMon*.exe")):
-        situacao, quem = localizar.assinatura(arquivo)
-        if situacao != "Valid" or "intel" not in quem.lower():
-            os.remove(arquivo)
-            return "O leitor de FPS (PresentMon) não tem a assinatura válida da Intel e foi removido. O FPS não funcionará."
-    return None
+    """Falha antes da troca da instalação. Nunca apaga o leitor da versão anterior."""
+    arquivos = glob.glob(os.path.join(glob.escape(os.fspath(pasta_app)), "PresentMon*.exe"))
+    if len(arquivos) != 1:
+        raise RuntimeError("Pacote incompleto ou ambíguo. Era esperado um único executável do PresentMon.")
+    arquivo = arquivos[0]
+    if localizar.sha256(arquivo) != PRESENTMON_SHA256:
+        raise RuntimeError("O SHA-256 do PresentMon não corresponde ao pacote aprovado.")
+    situacao, quem = localizar.assinatura(arquivo)
+    if not situacao:
+        raise RuntimeError("O Windows não conseguiu verificar a assinatura do PresentMon. "
+                           "Verifique o módulo Microsoft.PowerShell.Security e tente novamente.")
+    if situacao != "Valid" or "o=intel corporation" not in {p.strip().casefold() for p in quem.split(",")}:
+        raise RuntimeError("O PresentMon não tem uma assinatura válida da Intel Corporation.")

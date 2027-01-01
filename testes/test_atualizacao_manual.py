@@ -68,6 +68,16 @@ class AtualizacaoManual(unittest.TestCase):
             self.assertEqual((self.inst / "app/monitor_gui.pyw").read_text(), "novo")
             self.assertNotIn("gamer", json.loads((self.inst / "instalado.json").read_text())["componentes"])
 
+    def test_falha_de_assinatura_preserva_leitor_anterior(self):
+        anterior = self.inst / "app/PresentMon.exe"
+        anterior.write_bytes(b"leitor anterior")
+        with patch.object(motor, "conferir_presentmon", side_effect=RuntimeError("assinatura indisponível")):
+            with self.assertRaisesRegex(RuntimeError, "assinatura indisponível"):
+                self.atualizar()
+        self.assertEqual(anterior.read_bytes(), b"leitor anterior")
+        self.assertEqual((self.inst / "app/monitor_gui.pyw").read_text(), "antigo")
+        self.assertEqual(json.loads((self.inst / "instalado.json").read_text()), self.info)
+
     def test_detecta_instalacao_real(self):
         self.assertTrue(motor.instalacao_existente())
         (self.inst / "runtime/MonitorPC.exe").unlink()

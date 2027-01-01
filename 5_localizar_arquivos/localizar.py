@@ -111,14 +111,21 @@ def sha256(caminho):
 def assinatura(caminho):
     """(situacao, assinante) da assinatura digital, consultada pelo Windows."""
     # o caminho vai por variavel de ambiente, nunca montado dentro do comando
-    comando = ("[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; "
+    # O pythonw pode herdar PSModulePath de outra versão do PowerShell.
+    shell = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32",
+                         "WindowsPowerShell", "v1.0", "powershell.exe")
+    comando = ("$ErrorActionPreference = 'Stop'; "
+               r"Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1'); "
+               "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; "
                "$a = Get-AuthenticodeSignature -LiteralPath $env:MPC_ARQUIVO; "
                "@{s = [string]$a.Status; q = [string]$a.SignerCertificate.Subject} | ConvertTo-Json -Compress")
     try:
-        r = subprocess.run(["powershell.exe", "-NoProfile", "-Command", comando],
-                           env=dict(os.environ, MPC_ARQUIVO=caminho), capture_output=True,
+        r = subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command", comando],
+                           env=dict(os.environ, MPC_ARQUIVO=os.fspath(caminho)), capture_output=True,
                            stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace", timeout=30,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if r.returncode != 0:
+            return "", ""
         d = json.loads(r.stdout)
         return d["s"], d["q"]
     except (OSError, ValueError, KeyError, subprocess.SubprocessError):
