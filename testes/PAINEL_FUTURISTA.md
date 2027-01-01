@@ -17,4 +17,4 @@ Referência aprovada por Zanca: [Painel Futurista de Monitoramento do PC.png](Pa
 
 ## Evidências
 - Compilação e cinco testes locais aprovados; conferência visual de composição com Canvas simulado.
-- Pendente: execução do teste Tk em Windows, verificação por Claude e teste em hardware real. Relatório: [relatorios/2026-12-31-painel-futurista.md](../relatorios/2026-12-31-painel-futurista.md).
+- GitHub Actions Windows: compilação, cinco testes e janela Tk em modo demo aprovados ([execução 53065969938](https://github.com/Vinizanca/monitor_do_pc/actions/runs/53065969938)). Pendente: verificação por Claude e teste em hardware real. Relatório: [relatorios/2026-12-31-painel-futurista.md](../relatorios/2026-12-31-painel-futurista.md).

@@ -16,9 +16,9 @@ Zanca aprovou a imagem `testes/Painel Futurista de Monitoramento do PC.png`. O d
 - Compilação Python: aprovada.
 - Cinco testes automatizados de desenho/estado: aprovados, incluindo os 6 temas, 4 dimensões, 3 páginas, navegação, listas, dados ausentes e FPS.
 - Conferência visual da composição por renderização dos comandos do Canvas com dados de teste. Não equivale a captura Tk real.
-- O ambiente Linux não disponibiliza um display Tk utilizável. O teste integrado da janela foi preparado para o GitHub Actions em Windows.
+- O ambiente Linux não disponibiliza um display Tk utilizável. O teste integrado da janela no GitHub Actions (Windows) passou: seis temas, duas dimensões, três páginas, configurações e animação em modo demo. [Execução 53065969938](https://github.com/Vinizanca/monitor_do_pc/actions/runs/53065969938).
 
 ## Limitações e pendências
 - O aplicativo usa a moldura nativa do Windows, ícones vetoriais próprios e dados reais. A imagem de referência é um mockup, não se promete igualdade pixel a pixel.
 - A temperatura da placa-mãe não é coletada pelo motor atual; mostra indisponível (ou hotspot da GPU com seu próprio rótulo). Processos reais não terão necessariamente os mesmos nomes/ícones da imagem.
-- Validar Windows 10/11, sensores reais, consumo, DPI, overlay, atualização e empacotamento antes de declarar entrega estável. O teste de interface em Windows está separado do teste local.
+- Validar Windows 10/11, sensores reais, consumo, DPI, overlay, atualização e empacotamento antes de declarar entrega estável. O teste Tk em Windows foi aprovado em modo demo; não substitui a validação em hardware real.
