@@ -150,6 +150,22 @@ class TestPainel(unittest.TestCase):
         self.p.ir_pagina("processos")
         self.p.alternar_programa("top_cpu","programa0")
         self.assertIn("Processo 0",self.textos())
+    def test_processos_gpu_vram(self):
+        self.p.dados["top_gpu"]=[{"nome":"jogo","valor":76.5,"itens":[(50,50),(51,26.5)]}]
+        self.p.dados["top_vram"]=[{"nome":"jogo","valor":2048,"itens":[(50,1536),(51,512)]}]
+        self.p.ir_pagina("processos")
+        for texto in ("CPU por programa","Memória RAM por programa","GPU por programa",
+                      "VRAM dedicada por programa","76.5%","2048 MB"):
+            self.assertIn(texto,self.textos())
+        self.p.alternar_programa("top_gpu","jogo")
+        self.assertIn("Processo 50", self.textos())
+        self.p.alternar_programa("top_vram","jogo")
+        self.assertIn("1536 MB",self.textos())
+        self.p.dados["top_gpu"]=None
+        self.p.desenhar()
+        self.assertIn("Aguardando leitura ou contador indisponível",self.textos())
+        self.assertIn("2048 MB", self.textos())
+
     def test_abas_independentes_de_medicoes(self):
         self.p.dados=None
         for pagina,titulo in (("historico","Histórico"),("aparencia","Aparência"),("config","Configurações")):

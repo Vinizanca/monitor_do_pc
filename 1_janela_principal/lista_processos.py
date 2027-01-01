@@ -3,8 +3,10 @@
 # ======================================================================
 import tema
 
-LISTAS = (("top_cpu", "Programas que mais usam o processador", "{:.1f}%", "abrir_cpu"),
-          ("top_ram", "Programas que mais usam memória", "{:.0f} MB", "abrir_ram"))
+LISTAS = (("top_cpu", "CPU por programa", "{:.1f}%", "abrir_cpu"),
+          ("top_ram", "Memória RAM por programa", "{:.0f} MB", "abrir_ram"),
+          ("top_gpu", "GPU por programa", "{:.1f}%", "abrir_gpu"),
+          ("top_vram", "VRAM dedicada por programa", "{:.0f} MB", "abrir_vram"))
 
 
 # transforma os programas em linhas; os abertos ganham uma linha para cada processo
@@ -19,7 +21,7 @@ def montar_linhas(programas, abertos):
     return linhas
 
 
-# Parte do Monitor que desenha as duas listas e responde a cliques e a rodinha do mouse.
+# Parte do Monitor que desenha as listas e responde a cliques e a rodinha do mouse.
 class ListaProcessos:
     # Guarda o que esta aberto e a posicao da rolagem de cada lista.
     def iniciar_listas(self):

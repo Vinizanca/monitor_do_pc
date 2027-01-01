@@ -561,18 +561,19 @@ class Desenho:
             self.txt(246,833,self.aviso_log,12,tema.AMARELO,limite=1390)
 
     def pagina_processos(self,d):
-        self.boas_vindas("Processos","Veja os programas, expanda os processos e localize seus arquivos.")
+        self.boas_vindas("Processos","CPU, RAM, GPU e memória dedicada · expanda os programas para ver os processos.")
         if not tema.visivel("monitor","processos"):
             self.caixa(246,183,1402,638)
             self.txt(947,480,"A lista de processos está oculta.",22,tema.SUAVE,ancora="center")
             self.acao(246,183,1402,638,lambda:self.abrir_configuracoes("mostrar"))
             return
         for i,(chave,titulo,fmt,opcao) in enumerate(LISTAS):
-            x=246+i*711
-            y,w,h=183,691,638
+            x=246+(i%2)*711
+            y,w,h=183+(i//2)*329,691,309
             aberta=tema.opcoes[opcao]
             self.caixa(x,y,w,h)
-            self.icone("lista",x+20,y+17,26,tema.AZUL)
+            cor=(tema.CPU,tema.RAM,tema.GPU,tema.GPU)[i]
+            self.icone(("cpu","ram","gpu","gpu")[i],x+20,y+17,26,cor)
             self.txt(x+57,y+30,titulo,19,tema.TITULO,True,limite=w-100)
             self.txt(x+w-24,y+30,"▼" if aberta else "▶",18,tema.SUAVE,ancora="e")
             self.acao(x,y,w,54,lambda o=opcao:self.alternar_lista(o))
@@ -580,11 +581,11 @@ class Desenho:
                 self.txt(x+24,y+80,"Lista recolhida · clique no título para exibir",15,tema.SUAVE)
                 continue
             linhas=montar_linhas(como_lista(d.get(chave)),self.abertos[chave])
-            cabem=13
+            cabem=6
             inicio=self.rolagem[chave]=max(0,min(self.rolagem[chave],len(linhas)-cabem))
-            self.area_rolagem(chave,x,y+55,w,h-55)
+            self.area_rolagem(chave,x,y+55,w,h-85)
             for j,(tipo,nome,v,extra,expandido) in enumerate(linhas[inicio:inicio+cabem]):
-                yy=y+81+j*40
+                yy=y+72+j*36
                 if tipo=="processo":
                     self.txt(x+62,yy,f"Processo {extra}",16,tema.SUAVE)
                 else:
@@ -594,11 +595,14 @@ class Desenho:
                     self.txt(x+58,yy,nome+(f" ({extra})" if extra>1 else ""),17,tema.TEXTO,limite=w-220)
                     self.abrir_programa(x+54,yy-17,w-90,34,nome)
                 self.txt(x+w-32,yy,fmt.format(v),17,tema.TEXTO,True,"e")
-                self.linha(x+18,yy+19,x+w-18,yy+19,cor=misturar(tema.CARTAO,tema.TRILHO,.6))
+                self.linha(x+18,yy+17,x+w-18,yy+17,cor=misturar(tema.CARTAO,tema.TRILHO,.6))
             if not linhas:
-                self.txt(x+25,y+80,"Sem processos disponíveis",17,tema.SUAVE)
-            self.scrollbar(x+w-15,y+60,520,inicio,len(linhas),cabem)
-            self.txt(x+22,y+h-18,"Role para ver todos · clique no nome para localizar",15,tema.SUAVE)
+                msg="Aguardando leitura ou contador indisponível" if chave in ("top_gpu","top_vram") else "Sem processos disponíveis"
+                self.txt(x+25,y+80,msg,17,tema.SUAVE,limite=w-50)
+            self.scrollbar(x+w-15,y+56,h-91,inicio,len(linhas),cabem)
+            rodape={"top_gpu":"Maior motor gráfico · somente PIDs com leitura",
+                    "top_vram":"Memória dedicada · soma por processo, pode incluir recursos compartilhados"}
+            self.txt(x+22,y+h-18,rodape.get(chave,"Role para ver todos · clique no nome para localizar"),13,tema.SUAVE,limite=w-44)
 
     def pagina_graficos(self,d):
         self.boas_vindas("Gráficos","Acompanhe as medições detalhadas da sessão atual.")

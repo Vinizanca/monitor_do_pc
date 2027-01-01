@@ -56,6 +56,10 @@ with tempfile.TemporaryDirectory(prefix="monitor-demo-") as pasta:
                     assert all(monitor.tela.itemcget(i,"text")!="Temas:"
                                for i in monitor.tela.find_all() if monitor.tela.type(i)=="text")
                     assert toplevels(raiz)==janelas_originais,(nome,pagina,"popup inesperado")
+                    if pagina=="processos":
+                        textos=[monitor.tela.itemcget(i,"text") for i in monitor.tela.find_all() if monitor.tela.type(i)=="text"]
+                        assert "GPU por programa" in textos and "VRAM dedicada por programa" in textos
+                        assert "78.4%" in textos and "3072 MB" in textos
                     if pagina in ("historico","aparencia","config"):
                         painel=monitor.painel_config
                         assert painel.winfo_toplevel() is raiz and painel.winfo_ismapped()
