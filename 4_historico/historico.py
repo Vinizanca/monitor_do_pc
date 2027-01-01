@@ -35,6 +35,35 @@ def juntar_historicos(pasta):
             pass
 
 
+LIMITE_ATUAL = 10 * 1024 * 1024  # CSV dentro do historico.zip; acima disso vira arquivo
+
+
+def _guardar(destino, tipo):
+    """Renomeia o ZIP atual, sem sobrescrever nenhum anterior."""
+    base = os.path.join(os.path.dirname(destino), f"historico_{tipo}_{datetime.datetime.now():%Y%m%d_%H%M%S}")
+    nome, n = base + ".zip", 1
+    while os.path.exists(nome):
+        nome, n = f"{base}_{n}.zip", n + 1
+    os.replace(destino, nome)
+
+
+def _preparar_destino(destino):
+    """Separa um ZIP defeituoso ou grande demais, para a compactacao continuar rapida."""
+    if not os.path.exists(destino):
+        return
+    try:
+        with zipfile.ZipFile(destino) as z:
+            tamanho = z.getinfo("historico.csv").file_size
+            defeito = z.testzip() is not None
+    except (KeyError, EOFError, NotImplementedError, zipfile.BadZipFile, zlib.error):
+        defeito = True
+    # OSError (arquivo em uso, sem permissao) nao e defeito: sobe e tenta na proxima vez
+    if defeito:
+        _guardar(destino, "danificado")
+    elif tamanho > LIMITE_ATUAL:
+        _guardar(destino, "arquivo")
+
+
 # Coloca os CSVs dentro do historico.zip, apagando-os so depois de conferir.
 def compactar_historico(pasta, dados=None):
     """Junta os CSVs soltos ao historico.csv guardado dentro de historico.zip.
@@ -49,6 +78,7 @@ def compactar_historico(pasta, dados=None):
                 if not os.path.exists(origem):
                     continue
                 os.rename(origem, pendente)
+            _preparar_destino(destino)
             with zipfile.ZipFile(temporario, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as novo:
                 with novo.open("historico.csv", "w", force_zip64=True) as saida:
                     saida.write((";".join(COLUNAS) + "\r\n").encode("utf-8-sig"))

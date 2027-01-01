@@ -9,6 +9,7 @@ from tkinter import messagebox
 import tkinter as tk
 
 import canal_atualizacao as canal
+import tema
 from configuracao import DEMO, EMPACOTADO, PORTATIL, PASTA
 
 MENSAGEM = "O canal de atualização ainda não está configurado. A chave pública de publicação precisa ser instalada pelo responsável."
@@ -22,7 +23,7 @@ class Atualizacao:
         return not DEMO and EMPACOTADO and not PORTATIL and os.name == "nt" and (Path(PASTA) / "chave_atualizacao.json").is_file()
 
     def avisar_atualizacao(self):
-        if self._habilitado():
+        if tema.opcoes["avisar_atualizacao"] and self._habilitado():
             self._consultar(False)
 
     def procurar_atualizacao(self):
@@ -55,6 +56,8 @@ class Atualizacao:
             elif resultado is None:
                 if manual:
                     messagebox.showinfo("Atualizações", "Você já tem a versão mais recente.", parent=self.raiz)
+            elif not manual and canal.falhou_antes(Path(PASTA), resultado[1]["sequencia"]):
+                shutil.rmtree(resultado[0], ignore_errors=True)  # não insiste sozinho na versão que não abriu
             else:
                 self._confirmar_atualizacao(*resultado)
         self.raiz.after(300, consultar)

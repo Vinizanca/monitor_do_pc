@@ -2,7 +2,7 @@
 # GRAFICOS DO HISTORICO: le o historico.zip e a sessao atual e resume cada dia, minuto a minuto.
 # ======================================================================
 """Leitura do historico para os graficos."""
-import csv, io, os, zipfile, zlib
+import csv, glob, io, os, zipfile, zlib
 
 # coluna do CSV: nome mostrado, unidade
 MEDIDAS = {"CPU_pct": ("Uso do processador", "%"), "GPU_pct": ("Uso da placa de vídeo", "%"),
@@ -36,14 +36,16 @@ def _acumular(linhas, dias):
                 celula[1] += 1
 
 
-# le o historico compactado e o CSV da sessao atual
+# le os historicos compactados (arquivados e atual) e o CSV da sessao atual
 def carregar(pasta, sessao=None):
     dias = {}
-    try:
-        with zipfile.ZipFile(os.path.join(pasta, "historico.zip")) as z, z.open("historico.csv") as f:
-            _acumular(io.TextIOWrapper(f, encoding="utf-8-sig", errors="replace", newline=""), dias)
-    except (OSError, KeyError, zipfile.BadZipFile, zlib.error, csv.Error):
-        pass
+    arquivados = sorted(glob.glob(os.path.join(glob.escape(pasta), "historico_arquivo_*.zip")))
+    for caminho in arquivados + [os.path.join(pasta, "historico.zip")]:
+        try:
+            with zipfile.ZipFile(caminho) as z, z.open("historico.csv") as f:
+                _acumular(io.TextIOWrapper(f, encoding="utf-8-sig", errors="replace", newline=""), dias)
+        except (OSError, KeyError, EOFError, zipfile.BadZipFile, zlib.error, csv.Error):
+            pass
     if sessao:
         try:
             with open(sessao, encoding="utf-8-sig", errors="replace", newline="") as f:

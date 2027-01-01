@@ -1,0 +1,58 @@
+# Renova so a validade do manifesto publicado, sem criar revisao nova.
+name: Renovar validade da atualização
+on:
+  schedule:
+    - cron: '17 12 1 * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: monitor-atualizacao-main
+  cancel-in-progress: false
+jobs:
+  renovar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    environment: monitor-update
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13'
+      - name: Conferir a assinatura atual, renovar e assinar
+        shell: powershell
+        env:
+          MONITOR_UPDATE_RSA_XML: ${{ secrets.MONITOR_UPDATE_RSA_XML }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:MONITOR_UPDATE_RSA_XML)) { throw 'Sem chave de publicação' }
+          $repo = 'Vinizanca/monitor_do_pc'
+          New-Item atual -ItemType Directory | Out-Null
+          foreach ($arquivo in @('manifesto.json','manifesto.sig')) {
+            gh release download monitor-update --repo $repo --pattern $arquivo --dir atual
+            if ($LASTEXITCODE -ne 0) { throw 'Falha ao baixar o manifesto' }
+          }
+          $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider
+          $rsa.PersistKeyInCsp = $false
+          try {
+            $rsa.FromXmlString($env:MONITOR_UPDATE_RSA_XML)
+            $json = (Resolve-Path 'atual/manifesto.json').Path
+            $sig = (Resolve-Path 'atual/manifesto.sig').Path
+            # Só renova o que foi assinado por esta chave.
+            if (-not $rsa.VerifyData([IO.File]::ReadAllBytes($json), 'SHA256', [IO.File]::ReadAllBytes($sig))) {
+              throw 'O manifesto publicado não confere com a chave'
+            }
+            python 7_gerar_exe/renovar_manifesto.py $json
+            if ($LASTEXITCODE -ne 0) { throw 'Falha ao renovar' }
+            [IO.File]::WriteAllBytes($sig, $rsa.SignData([IO.File]::ReadAllBytes($json), 'SHA256'))
+          } finally {
+            $rsa.Dispose()
+          }
+          foreach ($arquivo in @('atual/manifesto.sig','atual/manifesto.json')) {
+            gh release upload monitor-update $arquivo --repo $repo --clobber
+            if ($LASTEXITCODE -ne 0) { throw 'Falha no envio' }
+          }

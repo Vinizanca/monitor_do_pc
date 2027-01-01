@@ -307,6 +307,36 @@ class App:
                            selectcolor=CARTAO, activebackground=FUNDO, activeforeground=TEXTO,
                            font=(FONTE, 10)).pack(anchor="w", pady=(10, 0))
         self.configurar(self.botao_proximo, "Concluir", self.concluir)
+        if self.atualizando and not erro and motor.componentes_disponiveis():
+            self.configurar(self.botao_voltar, "Adicionar componentes", self.pagina_adicionar)
+
+    def pagina_adicionar(self):
+        self.limpar()
+        self.rotulo(self.corpo, "Adicionar componentes", 15, negrito=True).pack(fill="x")
+        self.rotulo(self.corpo, "Marque o que quiser instalar. Itens que dependem do LibreHardwareMonitor exigem que ele "
+                                "esteja instalado ou marcado.", 10, SUAVE, wraplength=720).pack(fill="x", pady=(2, 8))
+        escolhas = {}
+        for id_ in motor.componentes_disponiveis():
+            c = motor.componente(id_)
+            escolhas[id_] = tk.BooleanVar(value=False)
+            tk.Checkbutton(self.corpo, variable=escolhas[id_], bg=FUNDO, fg=TEXTO, selectcolor=CARTAO,
+                           activebackground=FUNDO, activeforeground=TEXTO, font=(FONTE, 10), wraplength=700,
+                           justify="left", anchor="w",
+                           text=f"{c['nome']}: {c['resumo']}" + (" (administrador)" if c["admin"] else "")).pack(fill="x", pady=2)
+
+        def adicionar():
+            marcados = [i for i, v in escolhas.items() if v.get()]
+            if not marcados:
+                return
+            self.atualizando = False  # a tela final passa a falar em instalação
+            self.pagina_andamento("Adicionando componentes...")
+            sel = {i: True for i in marcados}
+            self.executar(lambda av, pa: motor.adicionar_componentes(marcados, av, pa),
+                          lambda r: self.pagina_final(r, sel))
+
+        self.configurar(self.botao_voltar, "Voltar", None, visivel=False)
+        self.configurar(self.botao_proximo, "Adicionar", adicionar)
+        self.botao_cancelar.pack(side="left")
 
     # Abre o monitor, se marcado, e fecha.
     def concluir(self):
@@ -329,7 +359,7 @@ class App:
                     wraplength=720).pack(fill="x", pady=(2, 12))
         self.apagar = tk.BooleanVar(value=False)
         self.tirar = tk.BooleanVar(value=bool(info.get("pawnio")))
-        opcoes = [("Apagar também o histórico (historico.zip) e as configurações. Isso não pode ser desfeito.", self.apagar)]
+        opcoes = [("Apagar também o histórico (historico*.zip) e as configurações. Isso não pode ser desfeito.", self.apagar)]
         if info.get("pawnio"):
             opcoes.append(("Remover também o driver PawnIO, instalado por este instalador.", self.tirar))
         for texto, var in opcoes:

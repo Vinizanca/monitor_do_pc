@@ -33,6 +33,15 @@ jobs:
       - run: python -m unittest discover -s testes -p "test_*.py" -v
       - run: python testes/smoke_painel_windows.py
       - run: python testes/smoke_termos_windows.py
+      - name: Testar o pacote no Python reduzido do instalador
+        shell: bash
+        run: |
+          mkdir baixados && cd baixados
+          curl --proto "=https" --proto-redir "=https" -sSLf -o py.tar.gz "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-x86_64-pc-windows-msvc-install_only.tar.gz"
+          echo "92289fa6f7d1a60d0f2d16518af4e18061a6a2f9408876ff8b74a7c7e87c212b  py.tar.gz" | sha256sum -c
+          tar -xzf py.tar.gz
+          cd ..
+          python testes/smoke_pacote_windows.py baixados/python
       - name: Preparar patch único de configuração
         run: python 7_gerar_exe/gerar_patch_atualizacao.py saida-patch
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
