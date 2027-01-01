@@ -104,3 +104,5 @@ Adicione abaixo as decisões acordadas, observações do Claude e evidências da
 
 ### Registro de execução
 Ainda não há tarefas de implementação concluídas nesta rodada. A criação desta documentação não significa que as tarefas do backlog foram executadas.
+
+- 01/01/2027 (Claude): avaliação da `main` em `c0c31d3` e registro das entregas de limpeza em `relatorios/` (`2027-01-01-avaliacao-claude.md`, `2026-12-31-limpeza-e-otimizacao.md`). Somente documentação; nenhum item do backlog foi marcado como concluído.
