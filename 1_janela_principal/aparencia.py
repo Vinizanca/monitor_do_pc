@@ -320,8 +320,8 @@ class JanelaAparencia:
                     self.texto_config(grade, "—", "suave").grid(row=linha, column=coluna, sticky="w")
 
         self.titulo_config(pagina, "Atualizações")
-        self.marcar_opcao(pagina, "Avisar ao abrir quando houver versão nova (consulta o GitHub)",
-                          "avisar_atualizacao").pack(anchor="w")
+        self.texto_config(pagina, "Atualizações pelo aplicativo suspensas por segurança.",
+                          "suave").pack(anchor="w")
 
     def area_balao(self, pagina):
         self.titulo_config(pagina, "Balão sobre o jogo")

@@ -456,11 +456,16 @@ def instalar(selecao, avisar, passo):
         if aviso_fps:
             avisos.append(aviso_fps)
             avisar("AVISO - " + aviso_fps)
+        nome, contato = dados_do_responsavel()
         with open(os.path.join(pasta, "termos_de_uso.txt"), "w", encoding="utf-8-sig") as f:
-            f.write(texto_dos_termos())
-        with open(os.path.join(pasta, "aceite.txt"), "w", encoding="utf-8-sig") as f:  # prova do consentimento
-            f.write(f"Termos de uso e privacidade, versão {termos.VERSAO}, aceitos em "
-                    f"{datetime.datetime.now():%d/%m/%Y %H:%M:%S}.\nRegistro guardado somente neste computador.\n")
+            f.write(termos.texto_uso(nome, contato))
+        with open(os.path.join(pasta, "aviso_de_privacidade.txt"), "w", encoding="utf-8-sig") as f:
+            f.write(termos.aviso_privacidade(nome, contato))
+        with open(os.path.join(pasta, "aceite.txt"), "w", encoding="utf-8-sig") as f:
+            f.write(f"Termos de Uso, versão {termos.VERSAO}: aceitos.\n"
+                    f"Aviso de Privacidade, versão {termos.VERSAO}: ciência confirmada.\n"
+                    f"Data e hora local: {datetime.datetime.now():%d/%m/%Y %H:%M:%S}.\n"
+                    "Registro guardado somente neste computador. Não é consentimento genérico.\n")
     except PermissionError:
         raise RuntimeError("Não foi possível gravar o Monitor do PC. Feche o programa, se estiver aberto, e tente de novo.")
     except OSError as e:

@@ -1,11 +1,6 @@
 name: Testar painel futurista
 on:
   pull_request:
-    paths:
-      - '1_janela_principal/**'
-      - 'testes/test_painel_futurista.py'
-      - 'testes/smoke_painel_windows.py'
-      - '.github/workflows/testar-painel.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,13 +9,17 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.13'
       - name: Compilar scripts
-        run: python -m compileall -q 1_janela_principal 2_medicoes 3_balao_flutuante 4_historico 5_localizar_arquivos
-      - name: Testes de desenho, temas e interações
-        run: python -m unittest discover -s testes -p test_painel_futurista.py -v
+        run: python -m compileall -q 1_janela_principal 2_medicoes 3_balao_flutuante 4_historico 5_localizar_arquivos 6_instalador 7_gerar_exe
+      - name: Testes unitários do painel, segurança e termos
+        run: python -m unittest discover -s testes -p "test_*.py" -v
       - name: Teste integrado Tk em modo demo
         run: python testes/smoke_painel_windows.py
+      - name: Teste integrado do aceite do instalador
+        run: python testes/smoke_termos_windows.py

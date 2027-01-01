@@ -115,17 +115,23 @@ class App:
     def pagina_termos(self):
         self.limpar()
         self.rotulo(self.corpo, "Monitor do PC: Termos de Uso e Privacidade", 15, negrito=True).pack(fill="x")
-        self.rotulo(self.corpo, "Leia até o fim. Para continuar, é preciso concordar.", 10, SUAVE).pack(fill="x", pady=(2, 8))
+        self.rotulo(self.corpo, "Leia os dois documentos. Para continuar, aceite os termos e confirme a ciência do aviso.", 10, SUAVE, wraplength=700).pack(fill="x", pady=(2, 8))
         quadro, texto = self.caixa_texto(self.corpo)
         quadro.pack(fill="both", expand=True)
         texto.insert("1.0", motor.texto_dos_termos())
         texto.configure(state="disabled")
         self.aceito = tk.BooleanVar(value=False)
-        tk.Checkbutton(self.corpo, text="Li e concordo com os Termos de Uso e o Aviso de Privacidade", variable=self.aceito,
-                       command=lambda: self.configurar(self.botao_proximo, "Avançar", self.pagina_componentes,
-                                                       self.aceito.get()),
-                       bg=FUNDO, fg=TEXTO, selectcolor=CARTAO, activebackground=FUNDO, activeforeground=TEXTO,
-                       font=(FONTE, 10, "bold")).pack(anchor="w", pady=(10, 0))
+        self.ciencia = tk.BooleanVar(value=False)
+
+        def atualizar_aceite():
+            permitido = motor.termos.pode_avancar(self.aceito.get(), self.ciencia.get())
+            self.configurar(self.botao_proximo, "Avançar", self.pagina_componentes, permitido)
+
+        for rotulo, variavel in (("Li e aceito os Termos de Uso", self.aceito),
+                                  ("Li e estou ciente do Aviso de Privacidade", self.ciencia)):
+            tk.Checkbutton(self.corpo, text=rotulo, variable=variavel, command=atualizar_aceite,
+                           bg=FUNDO, fg=TEXTO, selectcolor=FUNDO, activebackground=FUNDO, activeforeground=TEXTO,
+                           font=(FONTE, 10, "bold")).pack(anchor="w", pady=(5, 0))
         self.configurar(self.botao_voltar, "Voltar", None, visivel=False)
         self.configurar(self.botao_proximo, "Avançar", self.pagina_componentes, False)
 
