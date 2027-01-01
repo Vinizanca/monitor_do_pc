@@ -1,26 +1,43 @@
 # Gera o "Monitor Installer.exe" a partir do codigo deste repositorio.
 name: Gerar instalador
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  gerar:
-    runs-on: ubuntu-latest
+  verificar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.13'
+      - run: python -m compileall -q 1_janela_principal 2_medicoes 3_balao_flutuante 4_historico 5_localizar_arquivos 6_instalador 7_gerar_exe
+      - run: python -m unittest discover -s testes -p "test_*.py" -v
+      - run: python testes/smoke_painel_windows.py
+      - run: python testes/smoke_termos_windows.py
+  gerar:
+    needs: verificar
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version: "stable"
           cache: false
       - name: Baixar e conferir o Python e o PresentMon
         run: |
           mkdir baixados && cd baixados
-          curl -sSLf -o py.tar.gz "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-x86_64-pc-windows-msvc-install_only.tar.gz"
-          curl -sSLf -O https://github.com/GameTechDev/PresentMon/releases/download/v2.6.0/PresentMon-2.6.0-x64.exe
-          curl -sSLf -o Licenca_PresentMon.txt https://raw.githubusercontent.com/GameTechDev/PresentMon/v2.6.0/LICENSE.txt
+          curl --proto "=https" --proto-redir "=https" -sSLf -o py.tar.gz "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-x86_64-pc-windows-msvc-install_only.tar.gz"
+          curl --proto "=https" --proto-redir "=https" -sSLf -O https://github.com/GameTechDev/PresentMon/releases/download/v2.6.0/PresentMon-2.6.0-x64.exe
+          curl --proto "=https" --proto-redir "=https" -sSLf -o Licenca_PresentMon.txt https://raw.githubusercontent.com/GameTechDev/PresentMon/v2.6.0/LICENSE.txt
           sha256sum -c <<'FIM'
           92289fa6f7d1a60d0f2d16518af4e18061a6a2f9408876ff8b74a7c7e87c212b  py.tar.gz
           b2a706bc6ad475749e3b7e3409263aa1e6906d45bdcf993f6dbc0f660188f1af  PresentMon-2.6.0-x64.exe
@@ -29,7 +46,12 @@ jobs:
           tar -xzf py.tar.gz
       - name: Montar o instalador
         run: python3 7_gerar_exe/montar.py baixados/python baixados/PresentMon-2.6.0-x64.exe baixados/Licenca_PresentMon.txt
-      - uses: actions/upload-artifact@v4
+      - name: Gerar hash do instalador experimental
+        run: cd saida && sha256sum "Monitor Installer.exe" > SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: Monitor-Installer
-          path: saida/Monitor Installer.exe
+          name: Monitor-Installer-TESTE
+          if-no-files-found: error
+          path: |
+            saida/Monitor Installer.exe
+            saida/SHA256SUMS.txt

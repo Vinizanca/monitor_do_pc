@@ -115,7 +115,7 @@ class App:
     def pagina_termos(self):
         self.limpar()
         self.rotulo(self.corpo, "Monitor do PC: Termos de Uso e Privacidade", 15, negrito=True).pack(fill="x")
-        self.rotulo(self.corpo, "Leia os dois documentos. Para continuar, aceite os termos e confirme a ciência do aviso.", 10, SUAVE).pack(fill="x", pady=(2, 8))
+        self.rotulo(self.corpo, "Leia os dois documentos. Para continuar, aceite os termos e confirme a ciência do aviso.", 10, SUAVE, wraplength=700).pack(fill="x", pady=(2, 8))
         quadro, texto = self.caixa_texto(self.corpo)
         quadro.pack(fill="both", expand=True)
         texto.insert("1.0", motor.texto_dos_termos())

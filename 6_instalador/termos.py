@@ -29,7 +29,7 @@ Confira os itens selecionados e mantenha cópias dos dados importantes antes de 
 
 6. ATUALIZAÇÕES, SUPORTE E SEGURANÇA
 O Programa está em desenvolvimento. Consulte o repositório oficial https://github.com/Vinizanca/monitor_do_pc para informações sobre versões, falhas e avisos de segurança. O instalador atual não possui assinatura digital própria; não ignore alertas do antivírus ou do Windows.
-Quando o atualizador interno estiver habilitado na versão instalada, ele pode consultar e baixar arquivos do repositório oficial e solicita confirmação antes de aplicar a atualização. O recurso poderá ser suspenso por segurança. Não utilize atualizações cuja procedência não possa ser verificada.
+Nesta versão, o atualizador interno está suspenso por segurança. O botão Atualizar apenas mostra um aviso, sem consultar o GitHub, baixar ou executar código remoto. O canal só deverá ser reativado depois de validação de autenticidade. Versões antigas podem manter o atualizador anterior; recomendamos não utilizá-lo.
 O canal de contato indicado na seção 1 recebe solicitações de suporte e relatos de falhas. Não há garantia de prazo de atendimento ou de novas versões, sem prejuízo das obrigações legais aplicáveis.
 
 7. COMPONENTES DE TERCEIROS
@@ -71,7 +71,7 @@ O Programa não controla cópias que você ou o sistema operacional produzam, ne
 
 4. COMUNICAÇÕES EXTERNAS
 As conexões abaixo não enviam o histórico de desempenho ao Responsável. Os serviços de destino podem tratar dados técnicos, como endereço IP, data e horário das solicitações, conforme suas próprias políticas:
-- GitHub: downloads dos componentes selecionados e, nas versões com atualizador interno habilitado, consulta e download de atualizações. A consulta ao abrir pode ser desativada em Configurações, na opção de aviso de atualização. A consulta manual ocorre quando solicitada.
+- GitHub: downloads dos componentes selecionados durante a instalação. Nesta versão, o atualizador interno está suspenso: não há consulta automática nem manual pelo botão Atualizar. Versões antigas que ainda tenham o atualizador ativo podem consultar ou baixar arquivos do GitHub.
   https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement
 - Cloudflare: enquanto o medidor de ping estiver visível no monitor ou no balão, o Programa envia uma solicitação ICMP ao endereço público 1.1.1.1 aproximadamente a cada dois segundos. A medição pode estar habilitada por padrão. Para interrompê-la, desmarque Ping nas duas áreas em Configurações.
   https://www.cloudflare.com/privacypolicy/

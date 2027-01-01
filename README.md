@@ -13,12 +13,12 @@ conferidos por SHA-256). A instalação pode criar uma tarefa agendada, uma regr
 incluir sua conta no grupo "Usuários de log de desempenho". Para remover, use "Aplicativos instalados" do Windows.
 
 ## Privacidade e termos de uso
-O Monitor do PC não envia históricos, relatórios de partidas nem configurações ao desenvolvedor e não utiliza telemetria própria. Os registros ficam no computador do usuário. Downloads e consultas ao GitHub, medição de ping à Cloudflare (quando habilitada no monitor ou balão) e consulta voluntária de SHA-256 no VirusTotal envolvem comunicações externas conforme as políticas desses serviços. O histórico geral não tem expiração automática; a desinstalação oferece opção de exclusão dos registros locais.
+O Monitor do PC não envia históricos, relatórios de partidas nem configurações ao desenvolvedor e não utiliza telemetria própria. Os registros ficam no computador do usuário. Downloads dos componentes selecionados no GitHub, medição de ping à Cloudflare (quando habilitada no monitor ou balão) e consulta voluntária de SHA-256 no VirusTotal envolvem comunicações externas conforme as políticas desses serviços. O atualizador interno está suspenso por segurança. O histórico geral não tem expiração automática; a desinstalação oferece opção de exclusão dos registros locais.
 
 Os Termos de Uso e o Aviso de Privacidade (versão 1.7) são apresentados separadamente para aceite e ciência no instalador. Os respectivos textos e o registro ficam na pasta de instalação. Confira o contato informado no instalador; não envie informações sensíveis em issues públicas.
 
 ## Gerar o .exe
-O GitHub gera o arquivo sozinho (aba **Actions**, fluxo "Gerar instalador"), a partir do código deste repositório.
+O fluxo **Gerar instalador** (aba Actions) é acionado manualmente na main e exige aprovação dos testes. Os artefatos são experimentais, não versões oficiais assinadas. O SHA-256 auxilia a verificar integridade, mas não comprova autenticidade por si só.
 
 ## Licença
 MIT (arquivo LICENSE). Componentes de terceiros mantêm as próprias licenças: PresentMon (MIT), Python (PSF),
@@ -34,7 +34,7 @@ LibreHardwareMonitor (MPL 2.0) e PawnIO.
 | | tema.py | Cores e classificação (Tranquilo, Alto, Muito alto) |
 | | configuracao.py | Pastas do programa, histórico e dados |
 | | lista_processos.py | Listas com todos os programas, rolagem e setas |
-| | atualizar.py | Botão "Atualizar": baixa a versão nova do GitHub quando você pede |
+| | atualizar.py | Botão "Atualizar": informa a suspensão temporária do atualizador |
 | | janela_graficos.py | Gráficos do histórico |
 | | relatorio.py | Janela do resumo da partida |
 | | alertas.py | Alerta de temperatura |

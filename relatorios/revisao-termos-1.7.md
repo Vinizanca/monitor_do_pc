@@ -7,6 +7,10 @@
 - Revisão de licenças, responsabilidade, suporte, segurança, direitos e tratamento de incidentes.
 - README alinhado ao funcionamento observado. Sem novas coletas, sem telemetria ou alterações de visual do monitor.
 
+## Integração
+- Código e documentos conciliados com o PR de segurança #8; a versão integrada informa que o atualizador está suspenso.
+- Teste de interface incluído no CI: verifica o estado do botão de avanço, as duas confirmações independentes e a transição à seleção de componentes, sem instalar nada.
+
 ## Referências
 - LGPD: https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm
 - CDC: https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm
@@ -20,7 +24,7 @@
 ## Pendências
 - Revisão jurídica antes de distribuição oficial ou comercial e confirmação do canal profissional de contato.
 - Melhorias de privacidade granulares, controle de retenção e exclusão, inventário das licenças e processo de incidentes.
-- Integração com o PR de segurança #8 (atualizador); o aviso diferencia versões em que o atualizador está habilitado ou suspenso.
+- Migração de instalações antigas por canal verificado.
 - O aceite da nova versão ocorre no instalador; não foi implementado novo aceite para instalações existentes via atualizador.
 - Validação da interface em ambiente Windows e revisão dos documentos antes de publicação oficial.
 
