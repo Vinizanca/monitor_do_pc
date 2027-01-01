@@ -10,4 +10,4 @@ Pedido: retirar a faixa de temas das telas, pois o seletor já existe em Aparên
 
 ## Evidências
 - Compilação e seis testes locais aprovados.
-- Teste integrado Windows pendente; teste em hardware real a confirmar.
+- Teste integrado Windows aprovado, incluindo troca pelo botão de Aparência. [Execução 53067939102](https://github.com/Vinizanca/monitor_do_pc/actions/runs/53067939102). Teste em hardware real a confirmar.
