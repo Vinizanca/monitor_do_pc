@@ -47,6 +47,7 @@ ITENS = {
 }
 # guarda o que esta ESCONDIDO: assim um medidor novo ja aparece para quem atualizar
 OPCOES = {"nivel": True, "graficos": True, "fonte": "Segoe UI", "abrir_cpu": True, "abrir_ram": True,
+          "abrir_gpu": True, "abrir_vram": True,
           "opacidade": 85, "tamanho": 12, "ocultos_monitor": [], "ocultos_balao": ["rede"],
           "alerta": True, "alerta_som": True, "limite_cpu": 85, "limite_gpu": 85,
           "relatorio": True, "avisar_atualizacao": True}

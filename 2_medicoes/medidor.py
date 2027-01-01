@@ -2,7 +2,7 @@
 # MEDICOES DO WINDOWS: processador, memoria, discos, rede, GPU e lista de programas, sem PowerShell.
 # ======================================================================
 """Coleta leve: consulta o Windows direto pelo Python (sem PowerShell e sem WMI)."""
-import collections, ctypes, os, re, threading, time
+import collections, ctypes, math, os, re, threading, time
 
 u32, i32, i64, u64, ptr = ctypes.c_uint32, ctypes.c_int32, ctypes.c_int64, ctypes.c_uint64, ctypes.c_void_p
 MB, GB = 1024 ** 2, 1024 ** 3
@@ -178,6 +178,54 @@ def somar_gpu(motores):
     return min(100.0, max(soma.values())) if soma else None
 
 
+# Instâncias PDH do Windows: o PID e o identificador do adaptador/engine
+# permitem associar as amostras sem depender do nome traduzido do processo.
+_GPU_ADAPTADOR = r"luid_0x[0-9a-f]+_0x[0-9a-f]+_phys_\d+"
+_GPU_ENGINE = re.compile(r"^pid_(\d+)_(" + _GPU_ADAPTADOR + r"_eng_\d+)_engtype_.+?(?:#\d+)?$", re.I)
+_GPU_MEMORIA = re.compile(r"^pid_(\d+)_(" + _GPU_ADAPTADOR + r")(?:#\d+)?$", re.I)
+
+
+def resumir_video_processos(itens, anteriores, motores, memoria_dedicada):
+    """Retorna rankings GPU (%) e memória dedicada (MiB), ou None sem amostra.
+
+    GPU: maior motor de cada PID; por programa, soma PIDs no mesmo motor e
+    usa o maior motor. VRAM: soma por adaptador; recursos compartilhados entre
+    processos podem ser contabilizados mais de uma vez.
+    Só associa a PIDs cuja identidade (PID + criação) existia na amostra anterior.
+    """
+    nomes = {pid: nome for pid, criado, _, nome, _, _ in itens if (pid, criado) in anteriores}
+    def amostras(contadores, padrao):
+        por_pid = collections.defaultdict(dict)
+        for instancia, valor in contadores.items():
+            m = padrao.fullmatch(instancia)
+            if not m or not isinstance(valor, (int, float)) or not math.isfinite(valor) or valor < 0:
+                continue
+            pid, chave = int(m.group(1)), m.group(2).lower()
+            if pid in nomes:
+                # Evita contar duas vezes uma instância duplicada pelo PDH.
+                por_pid[pid][chave] = max(valor, por_pid[pid].get(chave, 0))
+        return por_pid
+
+    def ranking(por_pid, gpu):
+        if not por_pid:
+            return None
+        grupos = collections.defaultdict(collections.Counter)
+        partes = collections.defaultdict(list)
+        for pid, valores in por_pid.items():
+            nome = nomes[pid]
+            grupos[nome].update(valores)
+            v = min(100.0, max(valores.values())) if gpu else sum(valores.values()) / MB
+            partes[nome].append((pid, v))
+        resultado = []
+        for nome, valores in grupos.items():
+            v = min(100.0, max(valores.values())) if gpu else sum(valores.values()) / MB
+            resultado.append({"nome": nome, "valor": v, "itens": sorted(partes[nome], key=lambda x: (-x[1], x[0]))})
+        return sorted(resultado, key=lambda p: (-round(p["valor"], 1), p["nome"].casefold()))
+
+    return (ranking(amostras(motores, _GPU_ENGINE), True),
+            ranking(amostras(memoria_dedicada, _GPU_MEMORIA), False))
+
+
 # Monta a atividade, leitura e gravacao de cada disco.
 def montar_discos(ocioso, leitura, escrita):
     return [{"nome": n, "ativo": max(0.0, min(100.0, 100 - ocioso[n])),
@@ -197,6 +245,7 @@ class Coletor(threading.Thread):
         self.entregar, self.precisa_gpu = entregar, precisa_gpu
         self.economia = False
         self.listas = True  # False quando as listas de programas nao estao na tela
+        self.listas_gpu = False  # PDH de vídeo por processo só na aba Processos
         self.parada = threading.Event()
         self.nucleos = os.cpu_count() or 1
         self.buffer = None
@@ -225,6 +274,7 @@ class Coletor(threading.Thread):
         except OSError:
             gerais = None
         video, ultima_gpu, gpu, vram = None, 0.0, None, None
+        video_proc, top_gpu, top_vram = None, None, None
         self.buffer = ctypes.create_string_buffer(512 * 1024)
         anteriores, momento_proc, proximo_proc = {}, 0.0, 0.0
         top_cpu, top_ram, proprio = [], [], None
@@ -263,12 +313,32 @@ class Coletor(threading.Thread):
                     usados = video.valores("vram")
                     vram = max(usados.values()) / GB if usados else None
 
+            # A consulta de vídeo por processo é independente dos sensores do Libre.
+            if not self.listas_gpu:
+                if video_proc:
+                    video_proc.fechar()
+                video_proc, top_gpu, top_vram = None, None, None
+
             # lista de programas a cada 3 s, ou na hora em que as listas voltam para a tela
             voltou = self.listas and not detalhado and inicio - momento_proc >= 1  # evita amostra curta demais
             if inicio >= proximo_proc or voltou:
                 try:
                     itens, self.buffer = lista_de_processos(self.buffer)
                     segundos = inicio - momento_proc
+                    if self.listas_gpu:
+                        top_gpu, top_vram = None, None
+                        try:
+                            if video_proc is None:
+                                video_proc = Contadores({"gpu": r"\GPU Engine(*)\Utilization Percentage",
+                                                         "vram": r"\GPU Process Memory(*)\Dedicated Usage"})
+                            elif video_proc.coletar():
+                                top_gpu, top_vram = resumir_video_processos(
+                                    itens, anteriores, video_proc.valores("gpu"), video_proc.valores("vram"))
+                        except (OSError, ValueError):
+                            # Falha de GPU não interrompe CPU, RAM ou histórico.
+                            if video_proc:
+                                video_proc.fechar()
+                            video_proc = None
                     detalhado = self.listas
                     tc, tr, meu, anteriores_novos = resumir_processos(
                         itens, anteriores, segundos, self.nucleos, os.getpid(), detalhado)
@@ -277,18 +347,19 @@ class Coletor(threading.Thread):
                     top_ram, anteriores, momento_proc = tr, anteriores_novos, inicio
                     proximo_proc = inicio + (2.9 if top_cpu else 0.9)
                 except OSError:
+                    top_gpu, top_vram = None, None
                     detalhado = self.listas  # evita repetir a tentativa a cada segundo
                     proximo_proc = inicio + 5
 
             self.entregar({"cpu": cpu, "ram": ram, "ram_texto": ram_texto, "gpu": gpu, "vram": vram,
                            "down": down, "up": up, "discos": discos, "top_cpu": top_cpu,
-                           "top_ram": top_ram, "proprio": proprio})
+                           "top_ram": top_ram, "top_gpu": top_gpu, "top_vram": top_vram, "proprio": proprio})
             # espera em passos curtos, para voltar rapido ao abrir a janela ou o balao
             while not self.parada.is_set():
                 falta = (3.0 if self.economia else 1.0) - (time.monotonic() - inicio)
                 if falta <= 0 or (self.listas and not detalhado and time.monotonic() - momento_proc >= 1):
                     break
                 self.parada.wait(min(falta, 0.25))
-        for c in (gerais, video):
+        for c in (gerais, video, video_proc):
             if c:
                 c.fechar()
