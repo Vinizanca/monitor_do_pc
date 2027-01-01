@@ -156,6 +156,12 @@ class Desenho:
             for a,b in ((8,8),(17,6),(23,13),(10,19)):
                 self.oval(x+a*s,y+b*s,4*s,4*s,tema.FUNDO)
             self.oval(x+21*s,y+22*s,12*s,10*s,tema.FUNDO)
+        elif nome == "vassoura":
+            l([29,2,18,13],3)
+            l([14,10,22,18,15,29,3,26,2,20,14,10],2)
+            l([10,14,19,23],2)
+            l([7,27,10,23],1.6)
+            l([12,28,14,25],1.6)
         elif nome == "config":
             circ(5,5,22,22,cor,1)
             self.oval(x+11*s,y+11*s,10*s,10*s,tema.CARTAO)
@@ -283,10 +289,11 @@ class Desenho:
         d=self.dados or {}
         self.cabecalho(d)
         self.navegacao()
-        if self.pagina in ("historico", "aparencia", "config"):
+        if self.pagina in ("historico", "aparencia", "limpeza", "config"):
             titulo, subtitulo = {
                 "historico": ("Histórico", "Consulte as medições registradas ao longo do tempo."),
                 "aparencia": ("Aparência", "Personalize as cores, os temas e a apresentação do monitor."),
+                "limpeza": ("Otimização", "Libere espaço, gerencie a inicialização e confira as ferramentas do sistema."),
                 "config": ("Configurações", "Gerencie os medidores, alertas e ferramentas do aplicativo."),
             }[self.pagina]
             self.boas_vindas(titulo, subtitulo)
@@ -329,6 +336,7 @@ class Desenho:
                ("processos","Processos","lista",lambda:self.ir_pagina("processos")),
                ("historico","Histórico","historico",lambda:self.abrir_configuracoes("historico")),
                ("aparencia","Aparência","paleta",lambda:self.abrir_configuracoes("aparencia")),
+               ("limpeza","Otimização","vassoura",lambda:self.abrir_configuracoes("limpeza")),
                ("config","Configurações","config",lambda:self.abrir_configuracoes()))
         for i,(chave,rotulo,icone,fn) in enumerate(itens):
             y=90+i*60

@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory(prefix="monitor-demo-") as pasta:
             for nome in tema.TEMAS:
                 monitor.escolher_tema(nome)
                 for y, pagina in ((120,"monitor"),(180,"graficos"),(240,"processos"),
-                                  (300,"historico"),(360,"aparencia"),(420,"config")):
+                                  (300,"historico"),(360,"aparencia"),(420,"limpeza"),(480,"config")):
                     navegar(y)
                     assert monitor.pagina==pagina
                     assert monitor.tela.find_all(),(nome,pagina)
@@ -60,7 +60,9 @@ with tempfile.TemporaryDirectory(prefix="monitor-demo-") as pasta:
                         textos=[monitor.tela.itemcget(i,"text") for i in monitor.tela.find_all() if monitor.tela.type(i)=="text"]
                         assert "GPU por programa" in textos and "VRAM dedicada por programa" in textos
                         assert "78.4%" in textos and "3072 MB" in textos
-                    if pagina in ("historico","aparencia","config"):
+                    if pagina in ("historico","aparencia","limpeza","config"):
+                        if pagina=="limpeza":
+                            assert monitor.area_atual=="limpeza" and "limpeza" not in monitor.botoes_area
                         painel=monitor.painel_config
                         assert painel.winfo_toplevel() is raiz and painel.winfo_ismapped()
                         xx,yy,ww,hh=monitor._pos_painel
@@ -69,7 +71,7 @@ with tempfile.TemporaryDirectory(prefix="monitor-demo-") as pasta:
                         assert bool(monitor.menu.winfo_ismapped())==(pagina=="config")
                     elif monitor.painel_config:
                         assert not monitor.painel_config.winfo_ismapped()
-        for area in ("mostrar","balao","alertas","partidas","limpeza","instalado"):
+        for area in ("mostrar","balao","alertas","partidas","instalado"):
             monitor.mostrar_area(area)
             raiz.update()
             assert monitor.pagina=="config" and monitor.area_atual==area
@@ -78,7 +80,7 @@ with tempfile.TemporaryDirectory(prefix="monitor-demo-") as pasta:
         # Retorno à última subárea, sem reconstruir os widgets.
         anterior=monitor.paginas["instalado"]
         navegar(120)
-        navegar(420)
+        navegar(480)
         assert monitor.area_atual=="instalado" and monitor.paginas["instalado"] is anterior
         # Rolagem do conteúdo e estado ao ocultar/reexibir a aba.
         monitor.mostrar_area("aparencia")
